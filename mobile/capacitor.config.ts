@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "app.learngu.mobile",
-  appName: "Learngu",
+  appId: "io.github.korayaclan.learngu",
+  appName: "Learngu CE",
   webDir: "dist",
   android: {
     allowMixedContent: false,

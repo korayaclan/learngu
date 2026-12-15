@@ -2,22 +2,35 @@
   <img src="public/icons/learngu-1024.png" width="96" alt="Learngu logosu" />
 </p>
 
-<h1 align="center">Learngu</h1>
+<h1 align="center">Learngu CE — Android Topluluk Sürümü</h1>
 
 <p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
 
 <p align="center">
-  <b>Kendi bilgisayarında çalışan</b> yapay zekâ destekli İngilizce öğretmeni. Açıklamalar senin ana dilinde.<br/>
-  Ücretsiz · internetsiz çalışır · açık kaynak · verilerin sende kalır
+  Berke Türk'ün açık kaynaklı <a href="https://github.com/berke-turk/learngu"><b>Learngu</b></a> projesinin bağımsız <b>Android APK topluluk sürümü</b>.<br/>
+  PC veya sunucu gerektirmez · Ücretsiz &amp; açık kaynak (GNU AGPL-3.0) · Verilerin yalnızca telefonunda kalır
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>⬇️ Windows için indir</b></a> ·
-  <a href="#-macte-kullanım">🍎 Mac</a> ·
-  <a href="#-özellik-turu">Özellik turu</a> ·
-  <a href="#-nasıl-kullanılır">Nasıl kullanılır</a> ·
-  <a href="docs/Learngu-Kullanim-Kilavuzu.pdf">Kullanım kılavuzu (PDF)</a>
+  <a href="https://github.com/korayaclan/learngu/releases/latest"><b>⬇️ Android APK İndir (Learngu CE)</b></a> ·
+  <a href="https://github.com/korayaclan/learngu/issues"><b>🐛 Android Sorunu Bildir</b></a> ·
+  <a href="https://github.com/berke-turk/learngu">💻 Orijinal Masaüstü Proje</a> ·
+  <a href="#-özellik-turu">Özellik turu</a>
 </p>
+
+> [!NOTE]
+> **Topluluk Sürümü Notu:** Bu depo, [berke-turk/learngu](https://github.com/berke-turk/learngu) projesinin bağımsız Android topluluk sürümü olan **Learngu CE** (`io.github.korayaclan.learngu`) uygulamasını barındırır. Android'e özel tüm hata bildirimlerini ve önerileri lütfen [korayaclan/learngu/issues](https://github.com/korayaclan/learngu/issues) üzerinden iletin.
+
+### 📱 Android Topluluk Sürümü Öne Çıkanlar
+- **Bağımsız ~1.7 MB İmzalı APK:** Bilgisayar, terminal veya arka uç sunucusu olmadan doğrudan Android telefonunda çalışır.
+- **Tam Çalışma Akışı:** Günlük program, 3D çevirme &amp; kaydırmalı FSRS kelime kartları, katlanabilir konu anlatımlı ve geçmişli günlük dersler, dinleme + okuma ve 52 senaryolu konuşma koçu.
+- **Esnek Yapay Zekâ &amp; Çevrimdışı Mod:** Kartlar, seviye testi, ilerleme ve Kiril alfabesi API olmadan çalışır; ders, okuma ve konuşma koçu için kendi API anahtarını (**Gemini, Groq, OpenRouter, Claude, OpenAI** veya OpenAI-uyumlu herhangi bir servis) bağlayabilirsin.
+- **Gizlilik &amp; Güvenlik:** Verilerin yerel veritabanında kalır; API anahtarları Android Keystore (AES-256-GCM) ile şifrelenir, JSON yedekleme/geri yükleme desteklenir.
+- **Mobil Deneyim:** Açık &amp; Koyu tema, temaya uyumlu özel seçiciler, cihaz sesiyle okuma/dinleme ve tek dokunuşla **uygulama içi güncelleme**.
+
+---
+
+## 💻 Orijinal Learngu Hakkında
 
 <p align="center"><img src="docs/images/tr-today.png" alt="Learngu Bugün ekranı" width="720" /></p>
 

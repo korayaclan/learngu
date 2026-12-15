@@ -602,14 +602,14 @@ export function SetupPage() {
             <h2 className="font-semibold">🎨 {isTr ? "Tema" : "Theme"}</h2>
             <p className="text-muted-foreground text-xs">
               {isTr
-                ? "Açık tema Windows sürümüyle aynı lavanta-mor paleti kullanır; koyu tema göz yormayan gece çiviti tonundadır."
-                : "Light uses the signature Windows lavender-violet palette; Dark uses deep indigo night tones."}
+                ? "Açık tema ferah lavanta-mor paleti kullanır; koyu tema göz yormayan gece çiviti tonundadır."
+                : "Light uses a bright lavender-violet palette; Dark uses deep indigo night tones."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["light", isTr ? "☀️ Açık (Windows)" : "☀️ Light (Windows)"],
+                ["light", isTr ? "☀️ Açık" : "☀️ Light"],
                 ["dark", isTr ? "🌙 Koyu" : "🌙 Dark"],
                 ["system", isTr ? "📱 Sistem" : "📱 System"],
               ] as [ThemeMode, string][]
@@ -664,11 +664,13 @@ export function SetupPage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             <div>
-              <h2 className="font-semibold">💜 {isTr ? "Hakkında ve Açık Kaynak" : "About & Open Source"}</h2>
+              <h2 className="font-semibold">
+                💜 {isTr ? "Hakkında · Topluluk Sürümü" : "About · Community Edition"}
+              </h2>
               <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
                 {isTr
-                  ? "Learngu özgür ve açık kaynaklı bir dil öğrenme projesidir. Kaynak kodunu inceleyebilir, değiştirebilir ve GNU AGPL-3.0 lisansı kapsamında paylaşabilirsin."
-                  : "Learngu is a free and open-source language learning project. You can inspect, modify and share the source code under GNU AGPL-3.0."}
+                  ? "Learngu CE, açık kaynaklı Learngu projesinin bağımsız Android topluluk sürümüdür (GNU AGPL-3.0). Android'e özel hata bildirimleri ve öneriler için aşağıdaki Sorun Bildir bağlantısını kullanabilirsin."
+                  : "Learngu CE is an independent Android community edition of the open-source Learngu project (GNU AGPL-3.0). Please report Android-specific issues using the button below."}
               </p>
             </div>
 
@@ -689,7 +691,9 @@ export function SetupPage() {
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground">{isTr ? "Android Sürümü" : "Android Edition"}</dt>
+                <dt className="text-muted-foreground">
+                  {isTr ? "Android Topluluk Sürümü" : "Android Community Edition"}
+                </dt>
                 <dd className="font-semibold">Koray Aclan</dd>
                 <dd>
                   <a
@@ -734,7 +738,7 @@ export function SetupPage() {
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <ExternalLink className="size-3.5" />
-                {isTr ? "Sorun Bildir" : "Report Issue"}
+                {isTr ? "Android Sorunu Bildir" : "Report Android Issue"}
               </a>
             </div>
 
@@ -751,7 +755,7 @@ export function SetupPage() {
         <Link href="/profiles" className="underline">
           {isTr ? "Profilleri yönet" : "Manage profiles"}
         </Link>{" "}
-        · Learngu Android v{installed?.versionName ?? FALLBACK_VERSION_NAME} (GNU AGPL-3.0)
+        · Learngu CE ({isTr ? "Topluluk Sürümü" : "Community Edition"}) v{installed?.versionName ?? FALLBACK_VERSION_NAME} (GNU AGPL-3.0)
       </p>
     </main>
   );

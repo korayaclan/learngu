@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Learngu</string>
-    <string name="title_activity_main">Learngu</string>
-    <string name="package_name">app.learngu.mobile</string>
-    <string name="custom_url_scheme">app.learngu.mobile</string>
+    <string name="app_name">Learngu CE</string>
+    <string name="title_activity_main">Learngu CE</string>
+    <string name="package_name">io.github.korayaclan.learngu</string>
+    <string name="custom_url_scheme">io.github.korayaclan.learngu</string>
 </resources>

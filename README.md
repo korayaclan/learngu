@@ -2,22 +2,35 @@
   <img src="public/icons/learngu-1024.png" width="96" alt="Learngu logo" />
 </p>
 
-<h1 align="center">Learngu</h1>
+<h1 align="center">Learngu CE — Android Community Edition</h1>
 
 <p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 
 <p align="center">
-  An AI English tutor that <b>runs on your own computer</b>, with explanations in your native language.<br/>
-  Free · works offline · open source · your data stays with you
+  Independent, standalone <b>Android APK community edition</b> of <a href="https://github.com/berke-turk/learngu"><b>Learngu</b></a> by Berke Türk.<br/>
+  No PC or server required · Free &amp; open source (GNU AGPL-3.0) · Your data stays on your phone
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>⬇️ Download for Windows</b></a> ·
-  <a href="#-using-it-on-a-mac">🍎 Mac</a> ·
-  <a href="#-take-a-tour">Tour</a> ·
-  <a href="#-how-to-use-it">How to use it</a> ·
-  <a href="docs/Learngu-User-Guide.pdf">User guide (PDF)</a>
+  <a href="https://github.com/korayaclan/learngu/releases/latest"><b>⬇️ Download Android APK (Learngu CE)</b></a> ·
+  <a href="https://github.com/korayaclan/learngu/issues"><b>🐛 Report Android Issue</b></a> ·
+  <a href="https://github.com/berke-turk/learngu">💻 Original Desktop Project</a> ·
+  <a href="#-take-a-tour">Tour</a>
 </p>
+
+> [!NOTE]
+> **Community Edition Notice:** This repository maintains **Learngu CE** (`io.github.korayaclan.learngu`), an unofficial community Android build of [berke-turk/learngu](https://github.com/berke-turk/learngu). Please open all Android-specific bug reports and feature requests in [korayaclan/learngu/issues](https://github.com/korayaclan/learngu/issues).
+
+### 📱 Android Community Edition Highlights
+- **Standalone ~1.7 MB Signed APK:** Runs directly on your Android phone — no computer, terminal, or backend server needed.
+- **Full Study Flow:** Daily plan, 3D flip &amp; swipe FSRS flashcards, collapsible grammar lessons with completed history, listening + reading, and 52 speaking scenarios.
+- **Flexible AI &amp; Offline Mode:** Works offline for flashcards, placement test, progress, and Cyrillic alphabet; connect your own API key (**Gemini, Groq, OpenRouter, Claude, OpenAI**, or any OpenAI-compatible endpoint) for AI lessons, readings, and speaking coach.
+- **Private &amp; Secure:** Local IndexedDB storage, Android Keystore (AES-256-GCM) encrypted API keys, JSON backup export/import, and HTTPS-enforced networking.
+- **Mobile-First Polish:** Light &amp; Dark themes, custom themed pickers, native speech-to-text / text-to-speech, and one-tap **In-App Updates**.
+
+---
+
+## 💻 Original Learngu Overview
 
 <p align="center"><img src="docs/images/en-today.png" alt="Learngu Today screen" width="720" /></p>
 

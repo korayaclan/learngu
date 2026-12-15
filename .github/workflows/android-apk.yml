@@ -2,7 +2,7 @@ name: Android APK Build
 
 on:
   push:
-    branches: ["main", "feat/android-apk"]
+    branches: ["main"]
     paths:
       - "mobile/**"
       - "app/**"
@@ -74,7 +74,7 @@ jobs:
         run: |
           VERSION=$(grep -oP 'versionName\s+"\K[^"]+' mobile/android/app/build.gradle)
           CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
-          OUT_APK="Learngu-${VERSION}-b${CODE}-android.apk"
+          OUT_APK="Learngu-CE-${VERSION}-b${CODE}-android.apk"
           chmod +x mobile/android/gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
             KS_FILE="$RUNNER_TEMP/learngu-release.jks"
@@ -96,8 +96,8 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: learngu-android-apk
-          path: Learngu-*-android.apk
+          name: learngu-ce-android-apk
+          path: Learngu-CE-*-android.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Release
@@ -108,13 +108,13 @@ jobs:
           VERSION=$(grep -oP 'versionName\s+"\K[^"]+' mobile/android/app/build.gradle)
           CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
           TAG="v${VERSION}-android.${CODE}"
-          APK="Learngu-${VERSION}-b${CODE}-android.apk"
-          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android **Release** sürümü (**v%s · build %s**).\n\n### Yenilikler\n- **Release APK & gizli imza:** \`debuggable=false\`, R8 küçültme etkin, gizli GitHub Secrets imzalı.\n- **Şifreli API anahtarları:** API anahtarları Android Keystore (AES-256-GCM) ile şifrelenerek saklanır; \`allowBackup=false\` ve \`network_security_config\` ile HTTPS zorunludur.\n- **Güvenilir veri yedeği:** Android paylaş/kaydet menüsü ile JSON yedek dışa aktarılabilir ve geri yüklenebilir.\n- **Otomatik testler & upstream v0.2.1:** Vitest birim testleri ve orijinal repo güncellemeleri dahil.\n\n> ⚠️ **Not:** \`v0.2.x\` debug sürümünden bu ilk Release sürümüne geçişte imza değiştiği için eski uygulamayı kaldırıp kurman gerekir (önce \`v0.2.7\`'den yedeğini dışa aktar). Bundan sonraki tüm Release sürümleri yine veri kaybı olmadan doğrudan üzerine kurulur.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
+          APK="Learngu-CE-${VERSION}-b${CODE}-android.apk"
+          NOTES=$(printf "**Learngu CE** — açık kaynaklı [Learngu](https://github.com/berke-turk/learngu) projesinin PC veya sunucu gerektirmeyen bağımsız **Android Topluluk Sürümü** (**v%s · build %s**).\n\n### Öne Çıkanlar\n- **Bağımsız Android APK:** Bilgisayar veya arka uç sunucusu olmadan doğrudan telefonda çalışır.\n- **Topluluk sürümü kimliği:** Uygulama adı \`Learngu CE\`, paket adı \`io.github.korayaclan.learngu\` (olası resmi bir sürümle çakışmaz).\n- **Tam öğrenme akışı:** Günlük program, 3D çevirme/kaydırmalı FSRS kelime kartları, katlanabilir konu anlatımlı günlük dersler, dinleme + okuma ve 52 senaryolu konuşma koçu.\n- **Gizlilik & güvenlik:** Verilerin yalnızca cihazında kalır; API anahtarları Android Keystore (AES-256-GCM) ile şifrelenir.\n- **Uygulama içi güncelleme & veri yedeği:** Tek dokunuşla güncelleme ve JSON yedekleme/geri yükleme.\n\n> **Not:** \`v0.3.x\` (\`app.learngu.mobile\`) sürümünden geçiyorsan paket adı değiştiği için önce Ayarlar'dan JSON yedeğini dışa aktar, ardından bu sürümü kurup yedeğini geri yükle. Bundan sonraki tüm güncellemeler doğrudan üzerine kurulur.\n\n> **Hata bildirimi:** Android sürümüne özel hatalar için [korayaclan/learngu/issues](https://github.com/korayaclan/learngu/issues) · **Orijinal proje:** [berke-turk/learngu](https://github.com/berke-turk/learngu) (GNU AGPL-3.0)\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "Learngu CE v${VERSION} — Android Topluluk Sürümü (build ${CODE})" --notes "$NOTES" --latest
           else
             gh release create "$TAG" \
-              --title "Learngu v${VERSION} Android (build ${CODE})" \
+              --title "Learngu CE v${VERSION} — Android Topluluk Sürümü (build ${CODE})" \
               --notes "$NOTES" \
               --latest
           fi
