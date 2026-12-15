@@ -15,6 +15,8 @@ import { useTheme, type ThemeMode } from "../engine/theme";
 import {
   checkForUpdate,
   downloadAndInstallUpdate,
+  FALLBACK_VERSION_CODE,
+  FALLBACK_VERSION_NAME,
   getInstalledVersion,
   retryInstallUpdate,
   type InstalledVersion,
@@ -478,7 +480,7 @@ export function SetupPage() {
               <p className="text-muted-foreground text-xs">
                 {isTr ? "Kurulu sürüm:" : "Installed version:"}{" "}
                 <strong>
-                  v{installed?.versionName ?? "0.2.1"} (build {installed?.versionCode ?? 4})
+                  v{installed?.versionName ?? FALLBACK_VERSION_NAME} (build {installed?.versionCode ?? FALLBACK_VERSION_CODE})
                 </strong>
               </p>
             </div>

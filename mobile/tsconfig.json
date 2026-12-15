@@ -31,6 +31,7 @@
       "@/lib/profile": ["./src/engine/profile.ts"],
       "@/lib/i18n/server": ["./src/engine/i18n-server.ts"],
       "@/lib/ai": ["./src/engine/ai.ts"],
+      "@/lib/api-client": ["./src/engine/api-client.ts"],
       "@/lib/api-error": ["./src/engine/api-error.ts"],
       "@/lib/generated/prisma/client": ["./src/engine/prisma-types.ts"],
       "@/hooks/use-speech-synthesis": ["./src/hooks/use-speech-synthesis.ts"],

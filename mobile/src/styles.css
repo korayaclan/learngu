@@ -25,6 +25,14 @@
     radial-gradient(95% 85% at 100% 0%, oklch(0.72 0.155 42 / 0.16), transparent 58%);
 }
 
+/* Android WebView'da 60fps akıcı kaydırma için GPU dostu buzlu cam */
+.glass-bar {
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  transform: translateZ(0);
+  will-change: transform;
+}
+
 html,
 body {
   overscroll-behavior-y: none;

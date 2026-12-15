@@ -47,6 +47,7 @@ export default defineConfig({
       { find: "@/lib/profile", replacement: path.join(mobileDir, "src/engine/profile.ts") },
       { find: "@/lib/i18n/server", replacement: path.join(mobileDir, "src/engine/i18n-server.ts") },
       { find: "@/lib/ai", replacement: path.join(mobileDir, "src/engine/ai.ts") },
+      { find: "@/lib/api-client", replacement: path.join(mobileDir, "src/engine/api-client.ts") },
       { find: "@/lib/api-error", replacement: path.join(mobileDir, "src/engine/api-error.ts") },
       { find: "@/lib/generated/prisma/client", replacement: path.join(mobileDir, "src/engine/prisma-types.ts") },
       { find: "@/hooks/use-speech-synthesis", replacement: path.join(mobileDir, "src/hooks/use-speech-synthesis.ts") },

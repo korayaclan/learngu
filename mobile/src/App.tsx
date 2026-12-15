@@ -79,9 +79,8 @@ function AppShell() {
       void StatusBar.setBackgroundColor({ color: dark ? "#16122b" : "#faf9ff" }).catch(() => {});
     };
     syncStatusBar();
-    const observer = new MutationObserver(syncStatusBar);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
+    window.addEventListener("learngu:theme-changed", syncStatusBar);
+    return () => window.removeEventListener("learngu:theme-changed", syncStatusBar);
   }, []);
 
   useEffect(() => {
@@ -98,12 +97,18 @@ function AppShell() {
     let cancelled = false;
     Promise.all([getNativeLanguage(), getActiveProfile()]).then(([native, profile]) => {
       if (cancelled) return;
-      setLocaleState({ native: native.code, target: profile?.targetLanguage ?? "en" });
+      const nextNative = native.code;
+      const nextTarget = profile?.targetLanguage ?? "en";
+      setLocaleState((prev) =>
+        prev.native === nextNative && prev.target === nextTarget
+          ? prev
+          : { native: nextNative, target: nextTarget },
+      );
     });
     return () => {
       cancelled = true;
     };
-  }, [refreshKey, profileVersion, pathname]);
+  }, [refreshKey, profileVersion]);
 
   const routeKey = `${profileVersion}`;
   let screen: React.ReactNode;

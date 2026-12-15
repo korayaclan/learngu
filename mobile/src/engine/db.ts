@@ -123,7 +123,11 @@ function notifyDb() {
   }
 }
 
+let cachedIdb: IDBDatabase | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
 function openIdb(): Promise<IDBDatabase> {
+  if (cachedIdb) return Promise.resolve(cachedIdb);
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(IDB_NAME, 1);
     req.onupgradeneeded = () => {
@@ -132,7 +136,13 @@ function openIdb(): Promise<IDBDatabase> {
         idb.createObjectStore(IDB_STORE);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      cachedIdb = req.result;
+      cachedIdb.onclose = () => {
+        cachedIdb = null;
+      };
+      resolve(cachedIdb);
+    };
     req.onerror = () => reject(req.error);
   });
 }
@@ -161,7 +171,6 @@ async function writeIdb(data: SerializedStore): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // IndexedDB kullanılamazsa localStorage yedeği devreye girer
     try {
       localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(data));
     } catch {
@@ -220,15 +229,34 @@ export async function initDb(): Promise<void> {
       if (saved && saved.version === 1) {
         hydrateStore(saved);
       }
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") flushPersistNow();
+        });
+        window.addEventListener("pagehide", flushPersistNow);
+      }
     })();
   }
   return initPromise;
 }
 
-function persist() {
+function flushPersistNow() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
   const snap = serializeStore();
   persistChain = persistChain.then(() => writeIdb(snap));
+}
+
+function persist() {
   notifyDb();
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const snap = serializeStore();
+    persistChain = persistChain.then(() => writeIdb(snap));
+  }, 80);
 }
 
 export async function exportDatabaseSnapshot(): Promise<string> {

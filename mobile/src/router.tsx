@@ -23,10 +23,18 @@ function toHash(href: string): string {
   return `#${clean}`;
 }
 
+export type StableRouter = {
+  push: (href: string) => void;
+  replace: (href: string) => void;
+  back: () => void;
+  refresh: () => void;
+};
+
 type RouterContextValue = {
   pathname: string;
   searchParams: URLSearchParams;
   refreshKey: number;
+  router: StableRouter;
   push: (href: string) => void;
   replace: (href: string) => void;
   back: () => void;
@@ -51,18 +59,25 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
 
   const push = useCallback((href: string) => {
     const nextHash = toHash(href);
-    if (window.location.hash === nextHash) {
-      setRoute(parseHash(nextHash));
-      return;
+    const next = parseHash(nextHash);
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash);
     }
-    window.location.hash = nextHash;
+    setRoute((prev) =>
+      prev.pathname === next.pathname && prev.search === next.search ? prev : next,
+    );
     window.scrollTo(0, 0);
   }, []);
 
   const replace = useCallback((href: string) => {
     const nextHash = toHash(href);
-    window.history.replaceState(null, "", nextHash);
-    setRoute(parseHash(nextHash));
+    const next = parseHash(nextHash);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, "", nextHash);
+    }
+    setRoute((prev) =>
+      prev.pathname === next.pathname && prev.search === next.search ? prev : next,
+    );
     window.scrollTo(0, 0);
   }, []);
 
@@ -73,6 +88,12 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(() => {
     setRefreshKey((k) => k + 1);
   }, []);
+
+  // Kararlı router nesnesi: useEffect([router]) bağımlılıklarında asla sonsuz döngüye girmez.
+  const router = useMemo<StableRouter>(
+    () => ({ push, replace, back, refresh }),
+    [push, replace, back, refresh],
+  );
 
   // Android donanım/hareket geri tuşu: ana ekranda değilse geri git, ana ekrandaysa uygulamayı arka plana al.
   useEffect(() => {
@@ -97,12 +118,13 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
       pathname: route.pathname,
       searchParams,
       refreshKey,
+      router,
       push,
       replace,
       back,
       refresh,
     }),
-    [route.pathname, searchParams, refreshKey, push, replace, back, refresh],
+    [route.pathname, searchParams, refreshKey, router, push, replace, back, refresh],
   );
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;

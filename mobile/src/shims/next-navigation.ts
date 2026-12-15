@@ -1,8 +1,7 @@
 import { useMobileRouter } from "../router";
 
 export function useRouter() {
-  const { push, replace, back, refresh } = useMobileRouter();
-  return { push, replace, back, refresh };
+  return useMobileRouter().router;
 }
 
 export function usePathname() {
@@ -14,6 +13,8 @@ export function useSearchParams() {
 }
 
 export function redirect(href: string): never {
-  window.location.hash = `#${href.startsWith("/") ? href : `/${href}`}`;
+  const clean = href.startsWith("/") ? href : `/${href}`;
+  window.history.replaceState(null, "", `#${clean}`);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
   throw new Error(`REDIRECT:${href}`);
 }

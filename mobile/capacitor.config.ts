@@ -9,8 +9,10 @@ const config: CapacitorConfig = {
     captureInput: true,
   },
   plugins: {
+    // window.fetch('/api/...') çağrılarının yerel motora gitmesi için global fetch yaması kapalı;
+    // bulut AI ve güncelleyici doğrudan CapacitorHttp.request() kullanır.
     CapacitorHttp: {
-      enabled: true,
+      enabled: false,
     },
     StatusBar: {
       overlaysWebView: false,
