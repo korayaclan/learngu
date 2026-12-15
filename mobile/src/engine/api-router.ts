@@ -13,9 +13,11 @@ import {
 } from "./profile";
 import {
   anthropicKeySetting,
+  clearAISettings,
   MOBILE_AI_PRESETS,
   needsSetup,
   openAISettings,
+  readSettings,
   writeSettings,
   type MobileOpenAIPreset,
 } from "./settings";
@@ -54,6 +56,7 @@ async function readBody(init?: RequestInit): Promise<Record<string, unknown>> {
 async function mobileSetupState() {
   const profile = await getActiveProfile();
   const apiCfg = openAISettings();
+  const s = readSettings();
   const navLang = typeof navigator !== "undefined" ? navigator.language : "tr";
   return {
     needsSetup: needsSetup(),
@@ -65,6 +68,7 @@ async function mobileSetupState() {
       hasKey: Boolean(apiCfg.key),
     },
     hasAnthropicKey: Boolean(anthropicKeySetting()),
+    anthropicModel: s.anthropicModelSmart || "claude-sonnet-5-5",
     nativeLanguage: profile?.nativeLanguage ?? null,
     guessedLanguage: guessLanguage(navLang) ?? "tr",
   };
@@ -112,9 +116,16 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
           await db.profile.update({ where: { id: await getProfileId() }, data: { nativeLanguage: body.code } });
           window.dispatchEvent(new Event("learngu:profile-changed"));
         } else if (action === "anthropic") {
-          const key = String(body.key ?? "").trim();
+          const incomingKey = String(body.key ?? "").trim();
+          const key = incomingKey || anthropicKeySetting() || "";
+          const model = String(body.model ?? "").trim() || "claude-sonnet-5-5";
           if (!key) return json({ error: "API anahtarı gerekli" }, 400);
-          writeSettings({ provider: "anthropic", anthropicKey: key });
+          writeSettings({
+            provider: "anthropic",
+            anthropicKey: key,
+            anthropicModelSmart: model,
+            anthropicModelFast: model === "claude-sonnet-5-5" ? "claude-haiku-5-5" : model,
+          });
           window.dispatchEvent(new Event("learngu:settings-changed"));
         } else if (action === "openai") {
           const preset = (String(body.preset ?? "gemini") in MOBILE_AI_PRESETS
@@ -133,6 +144,9 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
             openaiModel: model,
             ...(incomingKey ? { openaiKey: incomingKey } : currentKey ? {} : { openaiKey: "" }),
           });
+          window.dispatchEvent(new Event("learngu:settings-changed"));
+        } else if (action === "clear") {
+          clearAISettings();
           window.dispatchEvent(new Event("learngu:settings-changed"));
         } else if (action === "test") {
           return json(await testAIConnection());
@@ -187,7 +201,17 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       const body = await readBody(init);
       const clean = typeof body.word === "string" ? body.word.trim() : "";
       if (!clean) return userError("emptyWord");
-      if (clean.length > 80) return userError("wordTooLong");
+      if (clean.length > 160) return userError("wordTooLong");
+      // API olmadan elle "kelime = anlam" biçiminde kart eklenebilsin
+      const eqIdx = clean.indexOf("=");
+      if (eqIdx > 0 && eqIdx < clean.length - 1) {
+        const front = clean.slice(0, eqIdx).trim();
+        const back = clean.slice(eqIdx + 1).trim();
+        if (front && back) {
+          const { card, created } = await addCard(front, { back, source: "manual" });
+          return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
+        }
+      }
       const { card, created } = await addCard(clean);
       return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
     }

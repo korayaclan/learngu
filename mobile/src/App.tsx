@@ -13,6 +13,7 @@ import { uiLocale } from "@/lib/i18n";
 import { getNativeLanguage } from "@/lib/i18n/server";
 import { getActiveProfile } from "@/lib/profile";
 import { SCENARIOS } from "@/lib/scenarios";
+import { TopSettingsBar } from "./components/TopSettingsBar";
 import { AlphabetPage } from "./pages/AlphabetPage";
 import { PlacementPage } from "./pages/PlacementPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
@@ -146,6 +147,7 @@ function AppShell() {
   return (
     <I18nProvider locale={uiLocale(localeState.native)} native={localeState.native} target={localeState.target}>
       <ErrorBoundary>
+        <TopSettingsBar />
         {screen}
         <AppNav />
         <SelectionSpeaker />

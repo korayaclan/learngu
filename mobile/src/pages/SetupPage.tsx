@@ -9,18 +9,30 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
 import { LANGUAGES } from "@/lib/languages";
 import { exportDatabaseSnapshot, importDatabaseSnapshot } from "../engine/db";
-import { MOBILE_AI_PRESETS, type MobileOpenAIPreset } from "../engine/settings";
+import { ANTHROPIC_MODELS, MOBILE_AI_PRESETS, type MobileOpenAIPreset } from "../engine/settings";
 
 type MobileSetupState = {
   needsSetup: boolean;
   provider: "local" | "anthropic" | "openai";
   api: { preset: MobileOpenAIPreset; baseUrl: string; model: string; hasKey: boolean };
   hasAnthropicKey: boolean;
+  anthropicModel?: string;
   nativeLanguage: string | null;
   guessedLanguage: string;
 };
 
 type ProviderTab = MobileOpenAIPreset | "anthropic";
+
+const PROVIDER_ORDER: ProviderTab[] = [
+  "gemini",
+  "openrouter",
+  "groq",
+  "openai",
+  "anthropic",
+  "deepseek",
+  "mistral",
+  "custom",
+];
 
 const THEME_KEY = "learngu.theme";
 type ThemeMode = "system" | "light" | "dark";
@@ -37,14 +49,6 @@ export function initTheme() {
   applyTheme(saved);
 }
 
-/**
- * Android bağımsız kurulum ekranı:
- * - Ana dil seçimi
- * - Bulut Yapay Zekâ API yapılandırması (Gemini, OpenRouter, Groq, OpenAI, Claude, Özel OpenAI Uyumlu)
- * - Bağlantı testi
- * - Tema (Sistem / Açık / Koyu)
- * - JSON yedek dışa / içe aktarma
- */
 export function SetupPage() {
   const t = useT().setup;
   const locale = useLocale();
@@ -54,7 +58,7 @@ export function SetupPage() {
   const [state, setState] = useState<MobileSetupState | null>(null);
   const [tab, setTab] = useState<ProviderTab>("gemini");
   const [model, setModel] = useState<string>(MOBILE_AI_PRESETS.gemini.model);
-  const [baseUrl, setBaseUrl] = useState("");
+  const [baseUrl, setBaseUrl] = useState<string>(MOBILE_AI_PRESETS.gemini.baseUrl);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -69,10 +73,12 @@ export function SetupPage() {
       setState(s);
       if (s.provider === "anthropic") {
         setTab("anthropic");
+        setModel(s.anthropicModel || ANTHROPIC_MODELS.smart);
       } else {
-        setTab(s.api.preset);
-        setModel(s.api.model || MOBILE_AI_PRESETS[s.api.preset].model);
-        setBaseUrl(s.api.baseUrl || MOBILE_AI_PRESETS[s.api.preset].baseUrl);
+        const preset = s.api.preset in MOBILE_AI_PRESETS ? s.api.preset : "gemini";
+        setTab(preset);
+        setModel(s.api.model || MOBILE_AI_PRESETS[preset].model);
+        setBaseUrl(s.api.baseUrl || MOBILE_AI_PRESETS[preset].baseUrl);
       }
     } catch (e) {
       setError((e as Error).message);
@@ -87,7 +93,9 @@ export function SetupPage() {
     setTab(next);
     setError(null);
     setNotice(null);
-    if (next !== "anthropic") {
+    if (next === "anthropic") {
+      setModel(state?.anthropicModel || ANTHROPIC_MODELS.smart);
+    } else {
       const p = MOBILE_AI_PRESETS[next];
       setModel(state?.api.preset === next && state.api.model ? state.api.model : p.model);
       setBaseUrl(state?.api.preset === next && state.api.baseUrl ? state.api.baseUrl : p.baseUrl);
@@ -119,7 +127,7 @@ export function SetupPage() {
     try {
       const payload =
         tab === "anthropic"
-          ? { action: "anthropic", key: apiKey.trim() }
+          ? { action: "anthropic", key: apiKey.trim(), model: model.trim() }
           : { action: "openai", preset: tab, baseUrl: baseUrl.trim(), model: model.trim(), key: apiKey.trim() };
       const next = await api<MobileSetupState>("/api/setup", {
         method: "POST",
@@ -127,7 +135,27 @@ export function SetupPage() {
       });
       setState(next);
       setApiKey("");
-      setNotice(isTr ? "Ayarlar kaydedildi." : "Settings saved.");
+      setNotice(isTr ? "API ayarları kaydedildi." : "API settings saved.");
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearProvider() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await api<MobileSetupState>("/api/setup", {
+        method: "POST",
+        body: JSON.stringify({ action: "clear" }),
+      });
+      setState(next);
+      setApiKey("");
+      setNotice(isTr ? "API anahtarı kaldırıldı. Çevrimdışı moda geçildi." : "API key removed. Switched to offline mode.");
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -192,6 +220,7 @@ export function SetupPage() {
 
   const ready = Boolean(state && !state.needsSetup);
   const presetInfo = tab === "anthropic" ? null : MOBILE_AI_PRESETS[tab];
+  const quickModels: readonly string[] = tab === "anthropic" ? ANTHROPIC_MODELS.options : (presetInfo?.models ?? []);
   const hasSavedKey =
     tab === "anthropic"
       ? Boolean(state?.hasAnthropicKey)
@@ -199,13 +228,24 @@ export function SetupPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 p-4 pb-10 sm:p-6">
-      <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-3 px-4 pt-8 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
-        <Logo markClassName="size-8" />
-        <h1 className="text-3xl font-extrabold">{ready ? t.titleSettings : t.titleWelcome}</h1>
+      <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-3 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <Logo markClassName="size-8" />
+          <Link href="/" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            {ready
+              ? isTr
+                ? "← Uygulamaya dön"
+                : "← Back to app"
+              : isTr
+                ? "API olmadan devam et →"
+                : "Continue without API →"}
+          </Link>
+        </div>
+        <h1 className="text-3xl font-extrabold">{isTr ? "API ve Ayarlar" : "API & Settings"}</h1>
         <p className="text-muted-foreground text-sm">
           {isTr
-            ? "Android'de tamamen bağımsız çalışır: tüm profil, kart ve ders verilerin telefonunda saklanır. Yapay zekâ için bir bulut API anahtarı (ör. ücretsiz Gemini) bağlaman yeterli."
-            : "Runs standalone on Android: all profiles, cards and lessons stay on your phone. Connect any cloud AI API key (e.g. free-tier Gemini) to start."}
+            ? "API anahtarı zorunlu değil: Kartlar (kelime = anlam), Seviye Testi, İlerleme ve Alfabe çevrimdışı çalışır. AI Ders, Okuma ve Konuşma koçu için aşağıdan ücretsiz veya ücretli bir sağlayıcı seçebilirsin."
+            : "An API key is optional: Cards (word = meaning), Placement Test, Progress and Alphabet work offline. Pick a free or paid provider below for AI Lessons, Reading and Speaking Coach."}
         </p>
       </section>
 
@@ -226,13 +266,15 @@ export function SetupPage() {
             <div className="flex flex-col gap-0.5">
               <p className="font-semibold">
                 {t.ready}{" "}
-                {state!.provider === "anthropic" ? t.readyClaude : t.readyApi(state!.api.model)}
+                {state!.provider === "anthropic"
+                  ? `Claude (${state!.anthropicModel ?? ANTHROPIC_MODELS.smart})`
+                  : t.readyApi(state!.api.model)}
               </p>
               <p className="text-muted-foreground text-xs">
-                {isTr ? "Konuşma, ders, okuma ve kelime kartları hazır." : "Speaking, lessons, reading and cards are ready."}
+                {isTr ? "İstediğin zaman aşağıdan sağlayıcı veya anahtar değiştirebilirsin." : "You can switch provider or key anytime below."}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={runTest} disabled={testing}>
                 {testing ? (isTr ? "Test ediliyor…" : "Testing…") : isTr ? "Bağlantıyı test et" : "Test"}
               </Button>
@@ -243,6 +285,147 @@ export function SetupPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-semibold">🤖 {isTr ? "Yapay Zekâ Sağlayıcısı (Aralık 2026)" : "AI Provider (Dec 2026)"}</h2>
+            <p className="text-muted-foreground text-xs">
+              {isTr
+                ? "Anahtarın yalnızca telefonunda saklanır. Ücretsiz başlamak için Gemini, OpenRouter veya Groq önerilir."
+                : "Your key stays on your phone. Gemini, OpenRouter or Groq are recommended for free tiers."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {PROVIDER_ORDER.map((id) => {
+              const label = id === "anthropic" ? "Claude (Anthropic)" : MOBILE_AI_PRESETS[id].label;
+              const isFree = id !== "anthropic" && MOBILE_AI_PRESETS[id].freeTier;
+              return (
+                <Button
+                  key={id}
+                  type="button"
+                  size="sm"
+                  variant={tab === id ? "default" : "outline"}
+                  onClick={() => selectTab(id)}
+                >
+                  {label}
+                  {isFree && <span className="ml-1 text-[10px] opacity-75">★</span>}
+                </Button>
+              );
+            })}
+          </div>
+
+          <form className="flex flex-col gap-3" onSubmit={saveProvider}>
+            {tab === "custom" && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium" htmlFor="ai-baseurl">
+                  {t.apiBaseUrl}
+                </label>
+                <Input
+                  id="ai-baseurl"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                  placeholder="https://models.github.ai/inference · https://api.cerebras.ai/v1"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium" htmlFor="ai-model">
+                {t.apiModel}
+              </label>
+              {quickModels.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {quickModels.map((mId) => (
+                    <button
+                      key={mId}
+                      type="button"
+                      onClick={() => setModel(mId)}
+                      className={`rounded-full px-2.5 py-0.5 text-xs ring-1 transition-colors ${
+                        model === mId
+                          ? "bg-primary/15 text-primary ring-primary/50 font-semibold"
+                          : "bg-muted/60 text-muted-foreground ring-foreground/10 hover:text-foreground"
+                      }`}
+                    >
+                      {mId}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Input
+                id="ai-model"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder={presetInfo?.model || ANTHROPIC_MODELS.smart}
+                spellCheck={false}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium" htmlFor="ai-key">
+                {t.apiKey}
+              </label>
+              <Input
+                id="ai-key"
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder={
+                  hasSavedKey
+                    ? t.apiKeySaved
+                    : tab === "anthropic"
+                      ? "sk-ant-…"
+                      : tab === "gemini"
+                        ? "AIza…"
+                        : tab === "groq"
+                          ? "gsk_…"
+                          : "sk-…"
+                }
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+
+            {presetInfo?.keyUrl && (
+              <p className="text-muted-foreground text-xs">
+                {isTr ? `Anahtar almak için: ${presetInfo.keyUrl}` : `Get a key at: ${presetInfo.keyUrl}`} ·{" "}
+                <strong>{isTr ? presetInfo.badgeTr : presetInfo.badgeEn}</strong>
+              </p>
+            )}
+            {tab === "anthropic" && (
+              <p className="text-muted-foreground text-xs">
+                {isTr ? "Anahtar almak için: console.anthropic.com · Ücretli" : "Get a key at: console.anthropic.com · Paid"}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                disabled={
+                  busy ||
+                  (tab === "anthropic"
+                    ? !apiKey.trim() && !hasSavedKey
+                    : !model.trim() || (tab === "custom" ? !baseUrl.trim() : !apiKey.trim() && !hasSavedKey))
+                }
+              >
+                {t.save}
+              </Button>
+              {ready && (
+                <>
+                  <Button type="button" variant="outline" onClick={runTest} disabled={testing}>
+                    {testing ? (isTr ? "Test ediliyor…" : "Testing…") : isTr ? "Bağlantıyı test et" : "Test"}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={clearProvider} disabled={busy}>
+                    {isTr ? "API'yi kaldır" : "Remove API"}
+                  </Button>
+                </>
+              )}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {state && (
         <Card>
@@ -267,122 +450,6 @@ export function SetupPage() {
           </CardContent>
         </Card>
       )}
-
-      <Card>
-        <CardContent className="flex flex-col gap-4">
-          <div>
-            <h2 className="font-semibold">🤖 {isTr ? "Yapay Zekâ Sağlayıcısı" : "AI Provider"}</h2>
-            <p className="text-muted-foreground text-xs">
-              {isTr
-                ? "API anahtarın yalnızca telefonunda saklanır ve doğrudan seçtiğin sağlayıcıya gönderilir."
-                : "Your API key stays on your phone and is sent only to your chosen provider."}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {(["gemini", "openrouter", "groq", "openai", "anthropic", "custom"] as ProviderTab[]).map((id) => {
-              const label = id === "anthropic" ? "Claude (Anthropic)" : MOBILE_AI_PRESETS[id].label;
-              return (
-                <Button
-                  key={id}
-                  type="button"
-                  size="sm"
-                  variant={tab === id ? "default" : "outline"}
-                  onClick={() => selectTab(id)}
-                >
-                  {label}
-                </Button>
-              );
-            })}
-          </div>
-
-          <form className="flex flex-col gap-3" onSubmit={saveProvider}>
-            {tab === "custom" && (
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium" htmlFor="ai-baseurl">
-                  {t.apiBaseUrl}
-                </label>
-                <Input
-                  id="ai-baseurl"
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="https://openrouter.ai/api/v1"
-                  spellCheck={false}
-                />
-              </div>
-            )}
-
-            {tab !== "anthropic" && (
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium" htmlFor="ai-model">
-                  {t.apiModel}
-                </label>
-                <Input
-                  id="ai-model"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder={presetInfo?.model || "gemini-2.5-flash"}
-                  spellCheck={false}
-                />
-              </div>
-            )}
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium" htmlFor="ai-key">
-                {t.apiKey}
-              </label>
-              <Input
-                id="ai-key"
-                type="password"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder={
-                  hasSavedKey
-                    ? t.apiKeySaved
-                    : tab === "anthropic"
-                      ? "sk-ant-…"
-                      : tab === "gemini"
-                        ? "AIza…"
-                        : "sk-…"
-                }
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-
-            {presetInfo?.keyUrl && (
-              <p className="text-muted-foreground text-xs">
-                {isTr ? `Anahtar almak için: ${presetInfo.keyUrl}` : `Get a key at: ${presetInfo.keyUrl}`}
-                {presetInfo.freeTier && (isTr ? " (ücretsiz katman mevcut)" : " (free tier available)")}
-              </p>
-            )}
-            {tab === "anthropic" && (
-              <p className="text-muted-foreground text-xs">
-                {isTr ? "Anahtar almak için: console.anthropic.com" : "Get a key at: console.anthropic.com"}
-              </p>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="submit"
-                disabled={
-                  busy ||
-                  (tab === "anthropic"
-                    ? !apiKey.trim()
-                    : !model.trim() || (tab === "custom" ? !baseUrl.trim() : !apiKey.trim() && !hasSavedKey))
-                }
-              >
-                {t.save}
-              </Button>
-              {ready && (
-                <Button type="button" variant="outline" onClick={runTest} disabled={testing}>
-                  {testing ? (isTr ? "Test ediliyor…" : "Testing…") : isTr ? "Bağlantıyı test et" : "Test connection"}
-                </Button>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
 
       <Card>
         <CardContent className="flex flex-col gap-3">

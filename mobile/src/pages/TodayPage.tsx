@@ -51,10 +51,6 @@ export function TodayPage() {
         router.replace(`/profiles?edit=${profile.id}`);
         return;
       }
-      if (needsSetup()) {
-        router.replace("/setup");
-        return;
-      }
       const today = await getToday();
       if (cancelled) return;
       if (!today.placementDone) {
@@ -160,6 +156,24 @@ export function TodayPage() {
         </Card>
       </section>
 
+      {needsSetup() && (
+        <div className="bg-card ring-primary/25 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 text-sm ring-1">
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">
+              {locale === "tr" ? "Çevrimdışı mod (API bağlı değil)" : "Offline mode (no API connected)"}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {locale === "tr"
+                ? "Kartlar (kelime = anlam), Seviye Testi, İlerleme ve Alfabe API olmadan çalışır. Ders, Okuma ve Konuşma koçu için ücretsiz bir API anahtarı ekleyebilirsin."
+                : "Cards (word = meaning), Placement Test, Progress and Alphabet work without an API. Add a free API key for AI Lessons, Reading and Speaking Coach."}
+            </p>
+          </div>
+          <Link href="/setup" className={buttonVariants({ size: "sm" })}>
+            {locale === "tr" ? "API Ekle" : "Add API"}
+          </Link>
+        </div>
+      )}
+
       {target.beta && (
         <p className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           <BetaBadge className="mr-1.5 align-middle" />
@@ -183,7 +197,13 @@ export function TodayPage() {
 
       <p className="text-muted-foreground text-center text-xs">
         <Link href="/setup" className="underline">
-          {getProvider() === "anthropic" ? m.today.aiClaude : m.today.aiApi}
+          {needsSetup()
+            ? locale === "tr"
+              ? "API Ayarları (bağlı değil)"
+              : "API Settings (not connected)"
+            : getProvider() === "anthropic"
+              ? m.today.aiClaude
+              : m.today.aiApi}
         </Link>{" "}
         ·{" "}
         <Link href="/placement" className="underline">

@@ -6,8 +6,8 @@ import { aiProviderSetting, anthropicKeySetting, openAISettings, readSettings } 
 export type AIProvider = "local" | "anthropic" | "openai";
 
 export const MODELS = {
-  fast: "claude-haiku-4-5-20251001",
-  smart: "claude-sonnet-4-5-20250929",
+  fast: "claude-haiku-5-5",
+  smart: "claude-sonnet-5-5",
 } as const;
 
 export type ModelTier = keyof typeof MODELS;
