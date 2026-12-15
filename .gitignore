@@ -71,6 +71,5 @@ next-env.d.ts
 /mobile/android/app/src/main/assets/public/
 /mobile/android/capacitor-cordova-android-plugins/
 *.keystore
-!mobile/android/app/learngu-debug.keystore
 *.jks
 

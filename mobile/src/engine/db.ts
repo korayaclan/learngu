@@ -350,6 +350,28 @@ function matchesCondition(val: unknown, cond: unknown): boolean {
     if ("in" in obj && Array.isArray(obj.in)) {
       if (!obj.in.some((item) => cmpVal(item) === v)) return false;
     }
+    if ("notIn" in obj && Array.isArray(obj.notIn)) {
+      if (obj.notIn.some((item) => cmpVal(item) === v)) return false;
+    }
+    const insensitive = obj.mode === "insensitive";
+    if ("contains" in obj && typeof obj.contains === "string") {
+      if (typeof val !== "string") return false;
+      const hay = insensitive ? val.toLowerCase() : val;
+      const needle = insensitive ? obj.contains.toLowerCase() : obj.contains;
+      if (!hay.includes(needle)) return false;
+    }
+    if ("startsWith" in obj && typeof obj.startsWith === "string") {
+      if (typeof val !== "string") return false;
+      const hay = insensitive ? val.toLowerCase() : val;
+      const needle = insensitive ? obj.startsWith.toLowerCase() : obj.startsWith;
+      if (!hay.startsWith(needle)) return false;
+    }
+    if ("endsWith" in obj && typeof obj.endsWith === "string") {
+      if (typeof val !== "string") return false;
+      const hay = insensitive ? val.toLowerCase() : val;
+      const needle = insensitive ? obj.endsWith.toLowerCase() : obj.endsWith;
+      if (!hay.endsWith(needle)) return false;
+    }
     if ("lte" in obj) {
       const t = cmpVal(obj.lte);
       if (v === null || t === null || !(v <= t)) return false;

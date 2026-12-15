@@ -1,5 +1,9 @@
+import { Capacitor } from "@capacitor/core";
+import { clearNativeSecureSecrets, getNativeSecureSecrets, setNativeSecureSecrets } from "./updater";
+
 /**
- * Android/mobil uygulama ayarları (localStorage üzerinde saklanır).
+ * Android/mobil uygulama ayarları (API anahtarları native Android'de Keystore ile şifrelenir;
+ * hassas olmayan tercihler localStorage üzerinde saklanır).
  * Güncel (Aralık 2026) bulut AI API sağlayıcıları ve model kimlikleriyle uyumludur.
  */
 
@@ -124,7 +128,9 @@ export type Settings = {
   openaiKey?: string;
 };
 
-export function readSettings(): Settings {
+let memorySettings: Settings | null = null;
+
+function readRawLocalStorage(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     return raw ? (JSON.parse(raw) as Settings) : {};
@@ -133,15 +139,93 @@ export function readSettings(): Settings {
   }
 }
 
+function stripSecrets(s: Settings): Settings {
+  const { anthropicKey: _a, openaiKey: _o, ...rest } = s;
+  return rest;
+}
+
+/**
+ * Uygulama açılışında Android Keystore'daki şifreli API anahtarlarını belleğe yükler.
+ * Eski sürümden kalan düz metin anahtar varsa otomatik şifreli depoya taşır ve localStorage'dan siler.
+ */
+export async function initSettings(): Promise<void> {
+  const local = readRawLocalStorage();
+  if (!Capacitor.isNativePlatform()) {
+    memorySettings = local;
+    return;
+  }
+
+  const nativeSecrets = (await getNativeSecureSecrets()) ?? {};
+  const merged: Settings = {
+    ...local,
+    ...(nativeSecrets.anthropicKey ? { anthropicKey: nativeSecrets.anthropicKey } : {}),
+    ...(nativeSecrets.openaiKey ? { openaiKey: nativeSecrets.openaiKey } : {}),
+  };
+
+  // Eski sürümden localStorage'da düz metin anahtar kaldıysa şifreli depoya taşı ve temizle
+  const hadPlaintext = Boolean(local.anthropicKey || local.openaiKey);
+  if (hadPlaintext) {
+    const ok = await setNativeSecureSecrets({
+      anthropicKey: merged.anthropicKey,
+      openaiKey: merged.openaiKey,
+    });
+    if (ok) {
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(stripSecrets(merged)));
+      } catch {
+        // yoksay
+      }
+    }
+  }
+
+  memorySettings = merged;
+}
+
+/** Testler için bellek içi ayar önbelleğini sıfırlar. */
+export function __resetSettingsCacheForTest() {
+  memorySettings = null;
+}
+
+export function readSettings(): Settings {
+  if (memorySettings) return memorySettings;
+  memorySettings = readRawLocalStorage();
+  return memorySettings;
+}
+
 export function writeSettings(patch: Settings): Settings {
   const next = { ...readSettings(), ...patch };
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  memorySettings = next;
+  if (Capacitor.isNativePlatform()) {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(stripSecrets(next)));
+    } catch {
+      // yoksay
+    }
+    void setNativeSecureSecrets({
+      anthropicKey: next.anthropicKey,
+      openaiKey: next.openaiKey,
+    });
+  } else {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // yoksay
+    }
+  }
   return next;
 }
 
 export function clearAISettings(): Settings {
   const next: Settings = {};
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  memorySettings = next;
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // yoksay
+  }
+  if (Capacitor.isNativePlatform()) {
+    void clearNativeSecureSecrets();
+  }
   return next;
 }
 

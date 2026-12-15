@@ -2,12 +2,16 @@ package app.learngu.android;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -19,12 +23,122 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
+    private static final String KEYSTORE_PROVIDER = "AndroidKeyStore";
+    private static final String KEY_ALIAS = "learngu_api_keys_v1";
+    private static final String SECURE_PREFS = "learngu_secure_prefs";
+    private static final String PREF_CIPHERTEXT = "secrets_v1";
+    private static final String AES_GCM = "AES/GCM/NoPadding";
+    private static final int GCM_IV_LENGTH = 12;
+    private static final int GCM_TAG_BITS = 128;
+
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    private SecretKey getOrCreateSecretKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
+        ks.load(null);
+        if (ks.containsAlias(KEY_ALIAS)) {
+            KeyStore.Entry entry = ks.getEntry(KEY_ALIAS, null);
+            if (entry instanceof KeyStore.SecretKeyEntry) {
+                return ((KeyStore.SecretKeyEntry) entry).getSecretKey();
+            }
+        }
+        KeyGenerator keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER);
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build();
+        keyGen.init(spec);
+        return keyGen.generateKey();
+    }
+
+    private String encryptString(String plain) throws Exception {
+        Cipher cipher = Cipher.getInstance(AES_GCM);
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey());
+        byte[] iv = cipher.getIV();
+        byte[] cipherBytes = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
+        byte[] combined = new byte[iv.length + cipherBytes.length];
+        System.arraycopy(iv, 0, combined, 0, iv.length);
+        System.arraycopy(cipherBytes, 0, combined, iv.length, cipherBytes.length);
+        return Base64.encodeToString(combined, Base64.NO_WRAP);
+    }
+
+    private String decryptString(String encoded) throws Exception {
+        byte[] combined = Base64.decode(encoded, Base64.NO_WRAP);
+        if (combined.length <= GCM_IV_LENGTH) {
+            return "{}";
+        }
+        byte[] iv = new byte[GCM_IV_LENGTH];
+        byte[] cipherBytes = new byte[combined.length - GCM_IV_LENGTH];
+        System.arraycopy(combined, 0, iv, 0, GCM_IV_LENGTH);
+        System.arraycopy(combined, GCM_IV_LENGTH, cipherBytes, 0, cipherBytes.length);
+        Cipher cipher = Cipher.getInstance(AES_GCM);
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
+        byte[] plainBytes = cipher.doFinal(cipherBytes);
+        return new String(plainBytes, StandardCharsets.UTF_8);
+    }
+
+    @PluginMethod
+    public void getSecureSecrets(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+            String encoded = prefs.getString(PREF_CIPHERTEXT, null);
+            if (encoded == null || encoded.isEmpty()) {
+                call.resolve(new JSObject());
+                return;
+            }
+            String json = decryptString(encoded);
+            call.resolve(new JSObject(json));
+        } catch (Exception e) {
+            // Anahtar bozulduysa veya sıfırlandıysa uygulamayı kilitlemeden boş dön
+            call.resolve(new JSObject());
+        }
+    }
+
+    @PluginMethod
+    public void setSecureSecrets(PluginCall call) {
+        try {
+            JSObject payload = new JSObject();
+            String anthropicKey = call.getString("anthropicKey", "");
+            String openaiKey = call.getString("openaiKey", "");
+            if (anthropicKey != null && !anthropicKey.isEmpty()) {
+                payload.put("anthropicKey", anthropicKey);
+            }
+            if (openaiKey != null && !openaiKey.isEmpty()) {
+                payload.put("openaiKey", openaiKey);
+            }
+            SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+            if (payload.length() == 0) {
+                prefs.edit().remove(PREF_CIPHERTEXT).apply();
+            } else {
+                prefs.edit().putString(PREF_CIPHERTEXT, encryptString(payload.toString())).apply();
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Şifreli anahtar kaydedilemedi: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void clearSecureSecrets(PluginCall call) {
+        SharedPreferences prefs = getContext().getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE);
+        prefs.edit().remove(PREF_CIPHERTEXT).apply();
+        call.resolve();
+    }
 
     @PluginMethod
     public void setSystemBarBackground(PluginCall call) {

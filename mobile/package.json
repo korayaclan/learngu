@@ -1,12 +1,13 @@
 {
   "name": "learngu-mobile",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "build": "vite build",
     "cap:sync": "cap sync android",
     "android:build": "vite build && cap sync android",
@@ -35,12 +36,13 @@
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",
     "tailwindcss": "4.3.5",
     "typescript": "^5",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

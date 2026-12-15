@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: "Learngu",
   webDir: "dist",
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     // captureInput: true Android WebView'ın yerel InputConnection'ını ezerek klavyede Backspace/silme tuşunu bozar
     captureInput: false,
   },

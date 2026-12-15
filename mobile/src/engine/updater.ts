@@ -4,10 +4,18 @@ import { Capacitor, CapacitorHttp, registerPlugin, type PluginListenerHandle } f
 export const UPDATE_REPO = "korayaclan/learngu";
 
 /** Build zamanı yedek değerleri (native tarafta PackageManager'dan okunur). */
-export const FALLBACK_VERSION_NAME = "0.2.7";
-export const FALLBACK_VERSION_CODE = 10;
+export const FALLBACK_VERSION_NAME = "0.3.0";
+export const FALLBACK_VERSION_CODE = 11;
+
+export type SecureSecrets = {
+  anthropicKey?: string;
+  openaiKey?: string;
+};
 
 interface AppUpdaterPluginInterface {
+  getSecureSecrets(): Promise<SecureSecrets>;
+  setSecureSecrets(options: SecureSecrets): Promise<void>;
+  clearSecureSecrets(): Promise<void>;
   setSystemBarBackground(options: { color: string }): Promise<void>;
   shareBackupFile(options: { fileName: string; content: string; title?: string }): Promise<{ status: "shared" }>;
   getAppVersion(): Promise<{ versionName: string; versionCode: number }>;
@@ -20,6 +28,34 @@ interface AppUpdaterPluginInterface {
 }
 
 const AppUpdater = registerPlugin<AppUpdaterPluginInterface>("AppUpdater");
+
+export async function getNativeSecureSecrets(): Promise<SecureSecrets | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    return await AppUpdater.getSecureSecrets();
+  } catch {
+    return null;
+  }
+}
+
+export async function setNativeSecureSecrets(secrets: SecureSecrets): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    await AppUpdater.setSecureSecrets(secrets);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function clearNativeSecureSecrets(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await AppUpdater.clearSecureSecrets();
+  } catch {
+    // eski native sürümde sessizce yoksay
+  }
+}
 
 export async function setSystemBarBackground(color: string): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;

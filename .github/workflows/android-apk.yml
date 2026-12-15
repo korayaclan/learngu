@@ -54,27 +54,44 @@ jobs:
         working-directory: mobile
         run: npm ci
 
-      - name: Typecheck & build web bundle
+      - name: Typecheck, test & build web bundle
         working-directory: mobile
         run: |
           npm run typecheck
+          npm test
           npm run build
 
       - name: Sync Capacitor Android project
         working-directory: mobile
         run: npx cap sync android
 
-      - name: Build Debug APK
-        working-directory: mobile/android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Rename APK artifact
+      - name: Build signed Release APK (or Debug on PR)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           VERSION=$(grep -oP 'versionName\s+"\K[^"]+' mobile/android/app/build.gradle)
           CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
-          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Learngu-${VERSION}-b${CODE}-android.apk"
+          OUT_APK="Learngu-${VERSION}-b${CODE}-android.apk"
+          chmod +x mobile/android/gradlew
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ "${{ github.event_name }}" != "pull_request" ]; then
+            KS_FILE="$RUNNER_TEMP/learngu-release.jks"
+            trap 'rm -f "$KS_FILE"' EXIT
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_FILE"
+            ANDROID_KEYSTORE_PATH="$KS_FILE" mobile/android/gradlew -p mobile/android assembleRelease
+            APK_SRC="mobile/android/app/build/outputs/apk/release/app-release.apk"
+            if "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_SRC" | grep -q "application-debuggable"; then
+              echo "ERROR: Release APK unexpectedly has debuggable=true!" >&2
+              exit 1
+            fi
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK_SRC"
+            cp "$APK_SRC" "$OUT_APK"
+          else
+            mobile/android/gradlew -p mobile/android assembleDebug
+            cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "$OUT_APK"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
@@ -92,7 +109,7 @@ jobs:
           CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
           TAG="v${VERSION}-android.${CODE}"
           APK="Learngu-${VERSION}-b${CODE}-android.apk"
-          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android sürümü (**v%s · build %s**).\n\n### Yenilikler\n- Sabit imza anahtarı ve çakışmasız paket kimliği (\`app.learngu.mobile\`): tüm güncellemeler veri kaybı olmadan doğrudan üzerine kurulur.\n- Android paylaş/kaydet menüsü üzerinden güvenilir JSON veri yedeği dışa aktarma.\n- Uygulama içi otomatik güncelleme (**In-App Update**), Açık/Koyu tema ve Aralık 2026 güncel yapay zekâ sağlayıcıları.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
+          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android **Release** sürümü (**v%s · build %s**).\n\n### Yenilikler\n- **Release APK & gizli imza:** \`debuggable=false\`, R8 küçültme etkin, gizli GitHub Secrets imzalı.\n- **Şifreli API anahtarları:** API anahtarları Android Keystore (AES-256-GCM) ile şifrelenerek saklanır; \`allowBackup=false\` ve \`network_security_config\` ile HTTPS zorunludur.\n- **Güvenilir veri yedeği:** Android paylaş/kaydet menüsü ile JSON yedek dışa aktarılabilir ve geri yüklenebilir.\n- **Otomatik testler & upstream v0.2.1:** Vitest birim testleri ve orijinal repo güncellemeleri dahil.\n\n> ⚠️ **Not:** \`v0.2.x\` debug sürümünden bu ilk Release sürümüne geçişte imza değiştiği için eski uygulamayı kaldırıp kurman gerekir (önce \`v0.2.7\`'den yedeğini dışa aktar). Bundan sonraki tüm Release sürümleri yine veri kaybı olmadan doğrudan üzerine kurulur.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTES" --latest
           else
