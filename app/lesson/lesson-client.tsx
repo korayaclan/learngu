@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Loader2, Trash2 } from "lucide-react";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -97,6 +97,20 @@ export function LessonClient() {
     }
   }
 
+  async function deleteCompleted(id: number) {
+    setError(null);
+    const prevList = state?.completedLessons ?? [];
+    setState((prev) =>
+      prev ? { ...prev, completedLessons: prev.completedLessons.filter((c) => c.id !== id) } : prev,
+    );
+    try {
+      await api(`/api/lesson/${id}`, { method: "DELETE" });
+    } catch (e) {
+      setState((prev) => (prev ? { ...prev, completedLessons: prevList } : prev));
+      setError((e as Error).message);
+    }
+  }
+
   function handleLessonChange(updated: LessonDTO) {
     setLesson((prev) =>
       prev?.id === updated.id ? { ...updated, answers: { ...prev.answers, ...updated.answers } } : updated,
@@ -185,6 +199,7 @@ export function LessonClient() {
               loadingId={loadingLessonId}
               disabled={creating}
               onSelect={openCompleted}
+              onDelete={deleteCompleted}
             />
           )}
         </>
@@ -266,26 +281,27 @@ function TopicChooser({
           )}
         </div>
         {creating && (
-          <div className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
-            <Loader2 className="text-primary mt-0.5 size-3.5 shrink-0 animate-spin" aria-hidden />
-            <p>{t.preparingHint}</p>
-          </div>
+          <p className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-xs">{t.preparingHint}</p>
         )}
       </CardContent>
     </Card>
   );
 }
 
+const SWIPE_DELETE_THRESHOLD = 115;
+
 function CompletedLessonsList({
   lessons,
   loadingId,
   disabled,
   onSelect,
+  onDelete,
 }: {
   lessons: CompletedLessonDTO[];
   loadingId: number | null;
   disabled: boolean;
   onSelect: (id: number) => void;
+  onDelete: (id: number) => void;
 }) {
   const t = useT().lesson;
   const locale = useLocale();
@@ -303,57 +319,228 @@ function CompletedLessonsList({
 
   return (
     <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">{t.completedLessons}</h2>
-        <span className="text-muted-foreground text-xs">{lessons.length}</span>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-semibold">{t.completedLessons}</h2>
+          <span className="text-muted-foreground text-xs">{lessons.length}</span>
+        </div>
+        <span className="text-muted-foreground text-[11px]">{t.swipeToDeleteHint}</span>
       </div>
       <div className="flex flex-col gap-2">
-        {lessons.map((item) => {
-          const isLoading = loadingId === item.id;
-          const pct = item.total > 0 ? item.score / item.total : 0;
-          const scoreTone =
-            pct >= 0.7
-              ? "bg-green-500/15 text-green-700 dark:text-green-300"
-              : pct >= 0.5
-                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                : "bg-muted text-muted-foreground";
-          return (
-            <button
-              key={item.id}
-              type="button"
-              disabled={disabled || loadingId !== null}
-              onClick={() => onSelect(item.id)}
-              className="bg-card ring-foreground/10 hover:bg-accent/50 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition-colors disabled:opacity-60"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <CheckCircle2 className="size-5 shrink-0 text-green-500" aria-hidden />
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{item.titleTr}</p>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {item.topicLabel} · {formatDate(item.date)}
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums", scoreTone)}>
-                  {item.score}/{item.total}
-                </span>
-                <span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs font-medium">
-                  {isLoading ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden />
-                  ) : (
-                    <>
-                      <span className="hidden sm:inline">{t.reviewLesson}</span>
-                      <ChevronRight className="size-4" aria-hidden />
-                    </>
-                  )}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+        {lessons.map((item) => (
+          <SwipeableCompletedRow
+            key={item.id}
+            item={item}
+            dateLabel={formatDate(item.date)}
+            isLoading={loadingId === item.id}
+            disabled={disabled || loadingId !== null}
+            onSelect={() => onSelect(item.id)}
+            onDelete={() => onDelete(item.id)}
+          />
+        ))}
       </div>
     </section>
+  );
+}
+
+function SwipeableCompletedRow({
+  item,
+  dateLabel,
+  isLoading,
+  disabled,
+  onSelect,
+  onDelete,
+}: {
+  item: CompletedLessonDTO;
+  dateLabel: string;
+  isLoading: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+  onDelete: () => void;
+}) {
+  const t = useT().lesson;
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    pointerId: number;
+    locked: "x" | "y" | null;
+    dragX: number;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const absX = Math.abs(dragX);
+  const progress = Math.min(1, absX / SWIPE_DELETE_THRESHOLD);
+  const readyToDelete = absX >= SWIPE_DELETE_THRESHOLD;
+
+  const pct = item.total > 0 ? item.score / item.total : 0;
+  const scoreTone =
+    pct >= 0.7
+      ? "bg-green-500/15 text-green-700 dark:text-green-300"
+      : pct >= 0.5
+        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+        : "bg-muted text-muted-foreground";
+  const sameLabel = item.titleTr.trim().toLowerCase() === item.topicLabel.trim().toLowerCase();
+  const subtitle = sameLabel ? dateLabel : `${item.topicLabel} · ${dateLabel}`;
+
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (disabled || deleting || (e.pointerType === "mouse" && e.button !== 0)) return;
+    suppressClickRef.current = false;
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      pointerId: e.pointerId,
+      locked: null,
+      dragX: 0,
+    };
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId || deleting) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.locked) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        d.locked = "x";
+        suppressClickRef.current = true;
+        setDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      } else {
+        d.locked = "y";
+        return;
+      }
+    }
+    if (d.locked === "x") {
+      const raw = Math.min(0, dx);
+      // Eşik geçildikten sonra kontrollü lastik direnci uygula
+      const next =
+        raw < -SWIPE_DELETE_THRESHOLD
+          ? -SWIPE_DELETE_THRESHOLD + (raw + SWIPE_DELETE_THRESHOLD) * 0.35
+          : raw;
+      d.dragX = next;
+      setDragX(next);
+    }
+  }
+
+  function finishSwipe(e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    setDragging(false);
+
+    if (!cancelled && d.locked === "x" && Math.abs(d.dragX) >= SWIPE_DELETE_THRESHOLD) {
+      setDeleting(true);
+      setDragX(-480);
+      window.setTimeout(() => {
+        onDelete();
+      }, 220);
+    } else {
+      setDragX(0);
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl ring-1 transition-[max-height,opacity,margin] duration-200",
+        readyToDelete || deleting ? "ring-destructive/60" : "ring-foreground/10",
+        deleting ? "max-h-0 opacity-0" : "max-h-28 opacity-100",
+      )}
+    >
+      {/* Arka katman: sola kaydırdıkça kademeli açılan silme alanı */}
+      <div
+        aria-hidden
+        className={cn(
+          "absolute inset-0 flex items-center justify-end px-5 transition-colors duration-150",
+          readyToDelete || deleting
+            ? "bg-destructive text-white"
+            : "bg-destructive/15 text-destructive",
+        )}
+      >
+        <div
+          className="flex items-center gap-2 text-xs font-semibold transition-transform duration-150"
+          style={{
+            opacity: deleting ? 1 : Math.max(0.2, progress),
+            transform: `scale(${readyToDelete ? 1.08 : 0.8 + progress * 0.22})`,
+          }}
+        >
+          <span>{readyToDelete ? t.swipeDeleteRelease : t.swipeDeletePull}</span>
+          <Trash2 className="size-4 shrink-0" />
+        </div>
+      </div>
+
+      {/* Ön katman: ders satırı */}
+      <div
+        role="button"
+        tabIndex={disabled || deleting ? -1 : 0}
+        aria-disabled={disabled || deleting}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishSwipe(e, false)}
+        onPointerCancel={(e) => finishSwipe(e, true)}
+        onClick={() => {
+          if (disabled || deleting || suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
+          onSelect();
+        }}
+        onKeyDown={(e) => {
+          if (disabled || deleting) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        style={{
+          touchAction: "pan-y",
+          transform: `translateX(${dragX}px)`,
+          transition: dragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
+        className={cn(
+          "bg-card hover:bg-accent/50 relative z-10 flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left select-none",
+          disabled && "pointer-events-none opacity-60",
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <CheckCircle2 className="size-5 shrink-0 text-green-500" aria-hidden />
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{item.titleTr}</p>
+            <p className="text-muted-foreground truncate text-xs">{subtitle}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums", scoreTone)}>
+            {item.score}/{item.total}
+          </span>
+          <span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs font-medium">
+            {isLoading ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <>
+                <span className="hidden sm:inline">{t.reviewLesson}</span>
+                <ChevronRight className="size-4" aria-hidden />
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -596,10 +783,7 @@ function ExerciseCard({
           {result ? (
             <span className="text-base">{result.correct ? "✅" : "❌"}</span>
           ) : busy ? (
-            <span className="text-primary inline-flex items-center gap-1 font-medium">
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
-              {t.checking}
-            </span>
+            <span className="text-primary font-medium">{t.checking}</span>
           ) : null}
         </div>
 
@@ -672,13 +856,6 @@ function ExerciseCard({
               </button>
             </div>
           </form>
-        )}
-
-        {busy && (
-          <div className="bg-primary/10 text-primary flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium">
-            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
-            <span>{t.checking}</span>
-          </div>
         )}
 
         {result && (

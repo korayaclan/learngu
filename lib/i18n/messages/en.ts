@@ -367,6 +367,9 @@ export const en = {
     backToLessons: "← Back to lessons",
     today: "Today",
     yesterday: "Yesterday",
+    swipeToDeleteHint: "Swipe left to delete",
+    swipeDeletePull: "Delete",
+    swipeDeleteRelease: "Release to delete",
   },
   read: {
     title: "Listening + reading",

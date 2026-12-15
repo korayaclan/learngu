@@ -34,7 +34,7 @@ import { BLOCK_KEYS, type BlockKey } from "@/lib/blocks";
 import { addCard, deleteCard, enrichCards, getQueue, listCards, requeueCards, reviewCard, updateCard } from "@/lib/cards";
 import { getHint, rateReply, sendMessage, setMistakeFlag, startConversation, toDTO as convToDTO } from "@/lib/coach";
 import { getLanguage, guessLanguage, isLanguageCode } from "@/lib/languages";
-import { answerExercise, createLesson, flagExercise, getLesson, getLessonState } from "@/lib/lesson";
+import { answerExercise, createLesson, deleteLesson, flagExercise, getLesson, getLessonState } from "@/lib/lesson";
 import { buildTest, getPlacementState, submitPlacement } from "@/lib/placement";
 import type { PlacementSubmitDTO } from "@/lib/placement-types";
 import { looksTurkish } from "@/lib/prompts/lang";
@@ -318,8 +318,13 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       }
     }
     m = p.match(/^\/api\/lesson\/(\d+)$/);
-    if (m && method === "GET") {
-      return json(await getLesson(Number(m[1])));
+    if (m) {
+      const id = Number(m[1]);
+      if (method === "GET") return json(await getLesson(id));
+      if (method === "DELETE") {
+        await deleteLesson(id);
+        return json({ ok: true });
+      }
     }
     m = p.match(/^\/api\/lesson\/(\d+)\/answer$/);
     if (m && method === "POST") {

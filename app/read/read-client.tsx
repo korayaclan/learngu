@@ -170,10 +170,7 @@ function TopicChooser({
           )}
         </div>
         {creating && (
-          <div className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
-            <Loader2 className="text-primary mt-0.5 size-3.5 shrink-0 animate-spin" aria-hidden />
-            <p>{t.preparingHint}</p>
-          </div>
+          <p className="bg-muted/60 text-muted-foreground rounded-lg px-3 py-2 text-xs">{t.preparingHint}</p>
         )}
       </CardContent>
     </Card>

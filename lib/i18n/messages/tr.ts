@@ -350,6 +350,9 @@ export const tr: Messages = {
     backToLessons: "← Derslere dön",
     today: "Bugün",
     yesterday: "Dün",
+    swipeToDeleteHint: "Silmek için sola kaydır",
+    swipeDeletePull: "Sil",
+    swipeDeleteRelease: "Bırak, silinsin",
   },
   read: {
     title: "Dinleme + okuma",

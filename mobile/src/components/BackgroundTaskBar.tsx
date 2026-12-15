@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, Loader2, X } from "lucide-react";
+import { CheckCircle2, X } from "lucide-react";
 import { useLocale } from "@/components/i18n-provider";
 import {
   cancelBgTask,
@@ -58,8 +58,8 @@ export function BackgroundTaskBar() {
               aria-live="polite"
               className="bg-primary/10 ring-primary/30 text-foreground flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ring-1"
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <Loader2 className="text-primary size-4 shrink-0 animate-spin" aria-hidden />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="bg-primary size-2 shrink-0 animate-pulse rounded-full" aria-hidden />
                 <div className="min-w-0">
                   <p className="truncate font-semibold">
                     {isTr ? task.labelTr : task.labelEn}{" "}

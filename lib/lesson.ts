@@ -127,6 +127,11 @@ export async function getLesson(id: number) {
   return toDTO(await db.lesson.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } }));
 }
 
+/** Tamamlanan ya da eski bir dersi sil. */
+export async function deleteLesson(id: number) {
+  await db.lesson.deleteMany({ where: { id, profileId: await getProfileId() } });
+}
+
 /** Yeni ders üret ve kaydet. Konu verilmezse günün zayıf konusu seçilir. */
 export async function createLesson(topic?: string) {
   const options = await getTopicOptions();
