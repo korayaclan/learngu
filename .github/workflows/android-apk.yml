@@ -1,0 +1,73 @@
+name: Android APK Build
+
+on:
+  push:
+    branches: ["main", "feat/android-apk"]
+    paths:
+      - "mobile/**"
+      - "app/**"
+      - "components/**"
+      - "hooks/**"
+      - "lib/**"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "mobile/package-lock.json"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck & build web bundle
+        working-directory: mobile
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Sync Capacitor Android project
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename APK artifact
+        run: |
+          VERSION=$(node -p "require('./mobile/package.json').version")
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Learngu-${VERSION}-android-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: learngu-android-debug-apk
+          path: Learngu-*-android-debug.apk
+          retention-days: 30

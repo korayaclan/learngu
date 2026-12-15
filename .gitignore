@@ -60,3 +60,16 @@ next-env.d.ts
 /.learngu/
 # Claude Code yerel ayarları
 /.claude/
+
+# Android mobil derleme çıktıları
+/mobile/node_modules/
+/mobile/dist/
+/mobile/android/.gradle/
+/mobile/android/local.properties
+/mobile/android/build/
+/mobile/android/app/build/
+/mobile/android/app/src/main/assets/public/
+/mobile/android/capacitor-cordova-android-plugins/
+*.keystore
+*.jks
+
