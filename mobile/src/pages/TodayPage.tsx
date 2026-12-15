@@ -132,10 +132,23 @@ export function TodayPage() {
         </div>
 
         <Card>
-          <CardContent className="flex items-center gap-5">
-            <ProgressRing pct={pct} label={m.today.progressLabel} percent={m.common.percent} />
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <div className="flex items-center gap-4 sm:contents">
+              <ProgressRing pct={pct} label={m.today.progressLabel} percent={m.common.percent} />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:hidden">
+                <p className="text-lg font-bold">
+                  {t.doneMinutes}{" "}
+                  <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  {t.remainingMinutes > 0
+                    ? m.today.minutesLeft(t.remainingMinutes, !t.streak.todayDone && t.streak.current > 0)
+                    : m.today.allDone}
+                </p>
+              </div>
+            </div>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <div>
+              <div className="hidden sm:block">
                 <p className="text-lg font-bold">
                   {t.doneMinutes}{" "}
                   <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
@@ -151,11 +164,11 @@ export function TodayPage() {
                   href={t.next.href}
                   className={cn(
                     buttonVariants({ size: "lg" }),
-                    "w-full rounded-full px-5 shadow-[0_10px_24px_-10px_oklch(0.5_0.235_283/0.65)] sm:w-fit",
+                    "h-auto min-h-11 w-full whitespace-normal rounded-full px-5 py-2.5 text-center shadow-[0_10px_24px_-10px_oklch(0.5_0.235_283/0.65)] sm:w-fit",
                   )}
                 >
-                  <BlockIcon block={t.next.key} className="size-4" />{" "}
-                  {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
+                  <BlockIcon block={t.next.key} className="size-4 shrink-0" />
+                  <span>{m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}</span>
                 </Link>
               ) : (
                 <p className="text-sm">{m.today.blocksDone}</p>
@@ -217,6 +230,10 @@ export function TodayPage() {
         ·{" "}
         <Link href="/placement" className="underline">
           {m.today.placementTest}
+        </Link>{" "}
+        ·{" "}
+        <Link href="/setup?section=about" className="underline">
+          {locale === "tr" ? "Açık Kaynak (AGPL-3.0)" : "Open Source (AGPL-3.0)"}
         </Link>
       </p>
     </main>
@@ -229,7 +246,7 @@ function ProgressRing({ pct, label, percent }: { pct: number; label: string; per
   const value = Math.min(100, Math.max(0, pct));
   return (
     <div
-      className="relative size-24 shrink-0"
+      className="relative size-20 shrink-0 sm:size-24"
       role="progressbar"
       aria-valuenow={value}
       aria-valuemin={0}
@@ -250,7 +267,9 @@ function ProgressRing({ pct, label, percent }: { pct: number; label: string; per
           className="stroke-primary transition-[stroke-dashoffset] duration-700"
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xl font-extrabold">{percent(value)}</span>
+      <span className="absolute inset-0 flex items-center justify-center text-lg font-extrabold sm:text-xl">
+        {percent(value)}
+      </span>
     </div>
   );
 }

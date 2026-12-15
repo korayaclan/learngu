@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Download, RefreshCw } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import { useLocale, useT } from "@/components/i18n-provider";
 import { Logo } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -51,7 +51,15 @@ export function SetupPage() {
   const locale = useLocale();
   const isTr = locale === "tr";
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { mode: theme, setMode: changeTheme } = useTheme();
+  const aboutRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (searchParams.get("section") === "about") {
+      setTimeout(() => aboutRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+    }
+  }, [searchParams]);
 
   const [state, setState] = useState<MobileSetupState | null>(null);
   const [tab, setTab] = useState<ProviderTab>("gemini");
@@ -635,11 +643,91 @@ export function SetupPage() {
         </CardContent>
       </Card>
 
+      <div ref={aboutRef} id="about">
+        <Card>
+          <CardContent className="flex flex-col gap-3">
+            <div>
+              <h2 className="font-semibold">💜 {isTr ? "Hakkında ve Açık Kaynak" : "About & Open Source"}</h2>
+              <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                {isTr
+                  ? "Learngu özgür ve açık kaynaklı bir dil öğrenme projesidir. Kaynak kodunu inceleyebilir, değiştirebilir ve GNU AGPL-3.0 lisansı kapsamında paylaşabilirsin."
+                  : "Learngu is a free and open-source language learning project. You can inspect, modify and share the source code under GNU AGPL-3.0."}
+              </p>
+            </div>
+
+            <dl className="grid grid-cols-1 gap-2 rounded-xl bg-muted/50 p-3 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="text-muted-foreground">{isTr ? "Orijinal Proje & Geliştirici" : "Original Project & Author"}</dt>
+                <dd className="font-semibold">Berke Türk · Learngu</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{isTr ? "Android Sürümü" : "Android Edition"}</dt>
+                <dd className="font-semibold">Koray Açlan · korayaclan/learngu</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{isTr ? "Lisans" : "License"}</dt>
+                <dd className="font-semibold">GNU AGPL-3.0-or-later</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">{isTr ? "Sürüm" : "Version"}</dt>
+                <dd className="font-semibold">
+                  v{installed?.versionName ?? FALLBACK_VERSION_NAME} (build {installed?.versionCode ?? FALLBACK_VERSION_CODE})
+                </dd>
+              </div>
+            </dl>
+
+            <div className="flex flex-wrap gap-2">
+              <a
+                href="https://github.com/berke-turk/learngu"
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ExternalLink className="size-3.5" />
+                {isTr ? "Orijinal GitHub (berke-turk)" : "Upstream GitHub"}
+              </a>
+              <a
+                href="https://github.com/korayaclan/learngu"
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ExternalLink className="size-3.5" />
+                {isTr ? "Android GitHub (korayaclan)" : "Android GitHub"}
+              </a>
+              <a
+                href="https://github.com/berke-turk/learngu/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ExternalLink className="size-3.5" />
+                GNU AGPL-3.0
+              </a>
+              <a
+                href="https://github.com/korayaclan/learngu/issues"
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
+                {isTr ? "Sorun Bildir" : "Report Issue"}
+              </a>
+            </div>
+
+            <p className="text-muted-foreground text-[11px] leading-relaxed">
+              {isTr
+                ? "Açık kaynak bileşenler: React, Vite, Tailwind CSS, Capacitor, FSRS (ts-fsrs), shadcn/ui, Lucide Icons, Plus Jakarta Sans."
+                : "Built with open-source tools: React, Vite, Tailwind CSS, Capacitor, FSRS (ts-fsrs), shadcn/ui, Lucide Icons, Plus Jakarta Sans."}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
       <p className="text-muted-foreground text-center text-xs">
         <Link href="/profiles" className="underline">
           {isTr ? "Profilleri yönet" : "Manage profiles"}
         </Link>{" "}
-        · Learngu Android v{installed?.versionName ?? "0.2.1"} (GNU AGPL-3.0)
+        · Learngu Android v{installed?.versionName ?? FALLBACK_VERSION_NAME} (GNU AGPL-3.0)
       </p>
     </main>
   );

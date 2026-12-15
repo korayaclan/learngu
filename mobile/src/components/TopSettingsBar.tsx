@@ -14,8 +14,9 @@ type ProfileHeader = {
 
 /**
  * Her ana ekranda üstte duran ince buzlu yardımcı çubuk:
- * - Sol üstte günün saatine göre kişiselleştirilmiş karşılama ("Günaydın Koray", "İyi akşamlar Koray" vb.) + profil geçişi
- * - Sağ üstte tek dokunuş Açık / Koyu tema geçişi + API ve Ayarlar ekranı (/setup)
+ * - Ana ekranda ("/") çift selamlamayı önlemek için sade "Profil" düğmesi gösterir;
+ *   diğer sekmelerde günün saatine göre kişiselleştirilmiş karşılama ("Günaydın Koray", "İyi akşamlar Koray") gösterir.
+ * - Sağ üstte tek dokunuş Açık / Koyu tema geçişi + API ve Ayarlar ekranı (/setup).
  */
 export function TopSettingsBar() {
   const pathname = usePathname();
@@ -51,20 +52,27 @@ export function TopSettingsBar() {
 
   if (pathname === "/setup" || pathname.startsWith("/profiles")) return null;
 
+  const isHome = pathname === "/";
   const greeting = m.today.greeting(hour);
   const displayName = profile?.name?.trim() || "";
-  const leftLabel = displayName ? `${greeting} ${displayName}` : `${greeting}`;
+  const leftLabel = isHome
+    ? isTr
+      ? "Profiller"
+      : "Profiles"
+    : displayName
+      ? `${greeting} ${displayName}`
+      : greeting;
 
   return (
-    <header className="bg-background/75 sticky top-0 z-30 backdrop-blur-md">
-      <div className="mx-auto flex h-11 w-full max-w-2xl items-center justify-between gap-2 px-4 sm:px-6">
+    <header className="bg-background/80 sticky top-0 z-30 backdrop-blur-md">
+      <div className="mx-auto flex h-11 w-full max-w-2xl items-center justify-between gap-2 px-3 sm:px-6">
         <Link
           href="/profiles"
           title={m.profiles.switch}
-          className="text-foreground/85 hover:text-foreground inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold transition-colors"
+          className="text-foreground/85 hover:text-foreground bg-card/75 ring-foreground/10 inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ring-1 transition-colors"
         >
           <span aria-hidden className="shrink-0 text-sm leading-none">
-            {profile?.avatar || "🙂"}
+            {profile?.avatar || "👤"}
           </span>
           <span className="truncate">{leftLabel}</span>
         </Link>
@@ -80,14 +88,14 @@ export function TopSettingsBar() {
           </button>
           <Link
             href="/setup"
-            className="bg-card/85 ring-foreground/10 hover:bg-accent inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ring-1 transition-colors"
+            className="bg-card/85 ring-foreground/10 hover:bg-accent inline-flex h-7 max-w-[44vw] items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ring-1 transition-colors sm:max-w-none sm:px-3"
           >
             <span
               aria-hidden
-              className={provider ? "bg-success size-2 rounded-full" : "size-2 rounded-full bg-amber-500"}
+              className={provider ? "bg-success size-2 shrink-0 rounded-full" : "size-2 shrink-0 rounded-full bg-amber-500"}
             />
-            <Settings className="size-3.5" aria-hidden />
-            <span>{provider ? `API: ${provider}` : isTr ? "API Ayarları" : "API Settings"}</span>
+            <Settings className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{provider ? `API: ${provider}` : isTr ? "API Ayarları" : "API Settings"}</span>
           </Link>
         </div>
       </div>
