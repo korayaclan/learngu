@@ -9,6 +9,7 @@ import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { LANGUAGES } from "@/lib/languages";
 import { AVATARS, type ProfileDTO } from "@/lib/profile-types";
 import { getTargetLanguage, TARGET_LANGUAGES } from "@/lib/target-languages";
@@ -289,18 +290,17 @@ export function ProfilesClient({
                 <label htmlFor="profile-native" className="font-semibold">
                   🌍 {t.native}
                 </label>
-                <select
+                <ThemedSelect
                   id="profile-native"
+                  title={t.native}
                   value={form.nativeLanguage}
-                  onChange={(e) => setForm({ ...form, nativeLanguage: e.target.value })}
-                  className="border-input bg-background h-10 rounded-lg border px-3 text-base"
-                >
-                  {LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.native} — {langName(l.code, l.name)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => setForm({ ...form, nativeLanguage: v })}
+                  options={LANGUAGES.map((l) => ({
+                    value: l.code,
+                    label: l.native,
+                    badge: langName(l.code, l.name),
+                  }))}
+                />
                 <p className="text-muted-foreground text-xs">{t.nativeHelp}</p>
               </div>
 

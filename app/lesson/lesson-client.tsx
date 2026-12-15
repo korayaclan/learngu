@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { useFillLang, useLocale, useT } from "@/components/i18n-provider";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { useStudyTimer } from "@/hooks/use-study-timer";
@@ -252,23 +253,26 @@ function TopicChooser({
           <p className="text-lg font-medium">{selected?.label ?? topic}</p>
           <p className="text-muted-foreground text-sm">{reason}</p>
         </div>
-        <label className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t.topic}</span>
-          <select
+          <ThemedSelect
+            title={t.topic}
             value={topic}
-            onChange={(e) => setTopic(e.target.value)}
+            onChange={setTopic}
             disabled={creating}
-            className="border-input bg-background h-9 rounded-md border px-2"
-          >
-            {state.topics.map((o) => (
-              <option key={o.type} value={o.type}>
-                {o.label}
-                {o.score > 0 ? t.weaknessScore(o.score) : ""}
-                {o.type === state.suggestedTopic ? t.suggested : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={state.topics.map((o) => {
+              const badgeParts = [
+                o.score > 0 ? t.weaknessScore(o.score).replace(/^\s*\(|\)\s*$/g, "") : "",
+                o.type === state.suggestedTopic ? t.suggested.replace(/^\s*—\s*/, "") : "",
+              ].filter(Boolean);
+              return {
+                value: o.type,
+                label: o.label,
+                badge: badgeParts.length ? badgeParts.join(" · ") : undefined,
+              };
+            })}
+          />
+        </div>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={() => onCreate(topic)} disabled={creating}>
             {creating && <Loader2 className="size-4 animate-spin" aria-hidden />}

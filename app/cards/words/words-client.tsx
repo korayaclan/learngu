@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { api } from "@/lib/api-client";
 import type { CardListItem } from "@/lib/card-types";
@@ -199,20 +200,19 @@ export function WordsClient() {
                   {t.filters[f]} <span className="opacity-70">{counts[f]}</span>
                 </button>
               ))}
-              <label className="text-muted-foreground ml-auto flex items-center gap-1 text-sm">
-                {t.sortLabel}
-                <select
+              <div className="text-muted-foreground ml-auto flex items-center gap-1.5 text-sm">
+                <span>{t.sortLabel}</span>
+                <ThemedSelect
+                  title={t.sortLabel}
+                  size="xs"
                   value={sort}
-                  onChange={(e) => setSort(e.target.value as Sort)}
-                  className="bg-background rounded-md border px-2 py-1 text-sm"
-                >
-                  {(Object.keys(SORTS) as Sort[]).map((s) => (
-                    <option key={s} value={s}>
-                      {t.sorts[s]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(v) => setSort(v as Sort)}
+                  options={(Object.keys(SORTS) as Sort[]).map((s) => ({
+                    value: s,
+                    label: t.sorts[s],
+                  }))}
+                />
+              </div>
             </div>
           </div>
 

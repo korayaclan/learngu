@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { useT } from "@/components/i18n-provider";
 import { usePassagePlayer } from "@/hooks/use-passage-player";
 import { useStudyTimer } from "@/hooks/use-study-timer";
@@ -142,22 +143,20 @@ function TopicChooser({
           <b>{t.readWord}</b>
           {t.introAfter}
         </p>
-        <label className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-1 text-sm">
           <span className="text-muted-foreground">{t.topic}</span>
-          <select
+          <ThemedSelect
+            title={t.topic}
             value={topic}
-            onChange={(e) => setTopic(e.target.value)}
+            onChange={setTopic}
             disabled={creating}
-            className="border-input bg-background h-9 rounded-md border px-2"
-          >
-            {state.topics.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-                {o.key === state.suggestedTopic ? t.suggested : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={state.topics.map((o) => ({
+              value: o.key,
+              label: o.label,
+              badge: o.key === state.suggestedTopic ? t.suggested.replace(/^\s*—\s*/, "") : undefined,
+            }))}
+          />
+        </div>
         <div className="flex gap-2">
           <Button className="flex-1" size="lg" onClick={() => onCreate(topic)} disabled={creating}>
             {creating && <Loader2 className="size-4 animate-spin" aria-hidden />}

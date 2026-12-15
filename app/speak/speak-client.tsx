@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { useStudyTimer } from "@/hooks/use-study-timer";
@@ -322,16 +323,18 @@ function ChatView({
             <Button variant="ghost" size="sm" onClick={() => tts.setAutoRead(!tts.autoRead)}>
               {tts.autoRead ? t.autoReadOn : t.autoReadOff}
             </Button>
-            <select
-              value={tts.rate}
-              onChange={(e) => tts.setRate(Number(e.target.value))}
-              className="bg-background rounded-md border px-1 py-1 text-xs"
-              aria-label={t.speed}
-            >
-              <option value={0.75}>{t.speeds.slow}</option>
-              <option value={0.95}>{t.speeds.normal}</option>
-              <option value={1.1}>{t.speeds.fast}</option>
-            </select>
+            <ThemedSelect
+              title={t.speed}
+              ariaLabel={t.speed}
+              size="xs"
+              value={String(tts.rate)}
+              onChange={(v) => tts.setRate(Number(v))}
+              options={[
+                { value: "0.75", label: t.speeds.slow },
+                { value: "0.95", label: t.speeds.normal },
+                { value: "1.1", label: t.speeds.fast },
+              ]}
+            />
           </div>
         )}
       </header>

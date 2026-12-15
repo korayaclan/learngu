@@ -7,6 +7,7 @@ import { Logo } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ThemedSelect } from "@/components/ui/themed-select";
 import { api } from "@/lib/api-client";
 import { LANGUAGES } from "@/lib/languages";
 import { exportDatabaseSnapshot, importDatabaseSnapshot } from "../engine/db";
@@ -578,19 +579,18 @@ export function SetupPage() {
             <label htmlFor="native-language" className="font-semibold">
               🌍 {t.languageTitle}
             </label>
-            <select
+            <ThemedSelect
               id="native-language"
+              title={t.languageTitle}
               value={state.nativeLanguage ?? state.guessedLanguage}
-              onChange={(e) => void saveLanguage(e.target.value)}
+              onChange={(val) => void saveLanguage(val)}
               disabled={busy}
-              className="border-input bg-background h-10 rounded-lg border px-3 text-base"
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.native} — {l.name}
-                </option>
-              ))}
-            </select>
+              options={LANGUAGES.map((l) => ({
+                value: l.code,
+                label: l.native,
+                badge: l.name,
+              }))}
+            />
             <p className="text-muted-foreground text-xs">{t.languageHelp}</p>
           </CardContent>
         </Card>
