@@ -19,6 +19,7 @@ import {
   FALLBACK_VERSION_NAME,
   getInstalledVersion,
   retryInstallUpdate,
+  shareBackupFile,
   type InstalledVersion,
   type UpdateInfo,
 } from "../engine/updater";
@@ -244,13 +245,29 @@ export function SetupPage() {
   }
 
   async function handleExport() {
+    setError(null);
+    setNotice(null);
     try {
       const snapshot = await exportDatabaseSnapshot();
+      const fileName = `learngu-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+      const shared = await shareBackupFile(
+        fileName,
+        snapshot,
+        isTr ? "Learngu Yedeğini Kaydet / Paylaş" : "Save / Share Learngu Backup",
+      );
+      if (shared) {
+        setNotice(
+          isTr
+            ? "Yedek dosyası hazırlandı — kaydetmek veya paylaşmak istediğin uygulamayı seç."
+            : "Backup ready — choose an app to save or share it.",
+        );
+        return;
+      }
       const blob = new Blob([snapshot], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `learngu-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = fileName;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice(isTr ? "Yedek dosyası indirildi." : "Backup file downloaded.");

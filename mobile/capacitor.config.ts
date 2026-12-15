@@ -6,7 +6,8 @@ const config: CapacitorConfig = {
   webDir: "dist",
   android: {
     allowMixedContent: true,
-    captureInput: true,
+    // captureInput: true Android WebView'ın yerel InputConnection'ını ezerek klavyede Backspace/silme tuşunu bozar
+    captureInput: false,
   },
   plugins: {
     // window.fetch('/api/...') çağrılarının yerel motora gitmesi için global fetch yaması kapalı;

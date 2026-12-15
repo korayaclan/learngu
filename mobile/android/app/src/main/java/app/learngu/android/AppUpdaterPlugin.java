@@ -164,6 +164,50 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void shareBackupFile(PluginCall call) {
+        final String rawName = call.getString("fileName", "learngu-yedek.json");
+        final String content = call.getString("content");
+        final String title = call.getString("title", "Learngu Yedeği");
+        if (content == null) {
+            call.reject("Yedek içeriği boş.");
+            return;
+        }
+        final String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        executor.execute(() -> {
+            try {
+                Context ctx = getContext();
+                File dir = new File(ctx.getCacheDir(), "backups");
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                File outFile = new File(dir, safeName);
+                try (FileOutputStream out = new FileOutputStream(outFile)) {
+                    out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    out.flush();
+                }
+
+                Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", outFile);
+                Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                sendIntent.setType("application/json");
+                sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                sendIntent.putExtra(Intent.EXTRA_SUBJECT, safeName);
+                sendIntent.setClipData(android.content.ClipData.newRawUri(safeName, uri));
+                sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+                Intent chooser = Intent.createChooser(sendIntent, title);
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                ctx.startActivity(chooser);
+
+                JSObject ret = new JSObject();
+                ret.put("status", "shared");
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Yedek paylaşılamadı: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
     public void installDownloaded(PluginCall call) {
         final String rawName = call.getString("fileName", "learngu-update.apk");
         final String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");

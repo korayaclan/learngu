@@ -43,7 +43,31 @@ export function setRawFetch(fn: typeof fetch) {
   nativeWebFetch = fn;
 }
 
-type HttpResult = { status: number; ok: boolean; data: unknown; text: string };
+type HttpResult = { status: number; ok: boolean; data: unknown; text: string; retryAfterMs: number | null };
+
+function parseRetryAfterMs(headers: Record<string, string> | Headers | undefined): number | null {
+  if (!headers) return null;
+  let raw: string | null = null;
+  if (typeof (headers as Headers).get === "function") {
+    raw = (headers as Headers).get("retry-after");
+  } else {
+    for (const [k, v] of Object.entries(headers as Record<string, string>)) {
+      if (k.toLowerCase() === "retry-after") {
+        raw = v;
+        break;
+      }
+    }
+  }
+  if (!raw) return null;
+  const sec = Number(raw);
+  if (Number.isFinite(sec) && sec > 0) return Math.min(sec * 1000, 10_000);
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    if (delta > 0) return Math.min(delta, 10_000);
+  }
+  return null;
+}
 
 async function postJson(url: string, headers: Record<string, string>, payload: unknown): Promise<HttpResult> {
   if (Capacitor.isNativePlatform()) {
@@ -64,7 +88,13 @@ async function postJson(url: string, headers: Record<string, string>, payload: u
         data = {};
       }
     }
-    return { status: res.status, ok: res.status >= 200 && res.status < 300, data, text };
+    return {
+      status: res.status,
+      ok: res.status >= 200 && res.status < 300,
+      data,
+      text,
+      retryAfterMs: parseRetryAfterMs(res.headers),
+    };
   }
 
   const res = await nativeWebFetch(url, {
@@ -80,7 +110,13 @@ async function postJson(url: string, headers: Record<string, string>, payload: u
   } catch {
     data = {};
   }
-  return { status: res.status, ok: res.ok, data, text };
+  return {
+    status: res.status,
+    ok: res.ok,
+    data,
+    text,
+    retryAfterMs: parseRetryAfterMs(res.headers),
+  };
 }
 
 function extractJsonText(raw: string): string {
@@ -115,6 +151,18 @@ function extractApiErrorMessage(data: unknown, fallbackText: string, status: num
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 529]);
+const BACKOFF_MS = [1500, 3500];
+
+async function withRetry(runAttempt: (attempt: number) => Promise<HttpResult>): Promise<HttpResult> {
+  let res = await runAttempt(0);
+  for (let attempt = 1; attempt <= BACKOFF_MS.length; attempt++) {
+    if (!RETRYABLE_STATUSES.has(res.status)) break;
+    await wait(res.retryAfterMs ?? BACKOFF_MS[attempt - 1]);
+    res = await runAttempt(attempt);
+  }
+  return res;
+}
 
 async function callOpenAICompat<S extends z.ZodType>(opts: {
   system?: string;
@@ -180,14 +228,12 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
     return res;
   };
 
-  let res = await runWithModes(cfg.model);
-  // Geçici yoğunluk (503/429): kısa bekleme sonrası tekrar dene; Gemini yoğunlukta otomatik flash-lite'a düşsün
-  if (res.status === 503 || res.status === 429) {
-    await wait(1500);
-    const fallbackModel =
-      isGemini && cfg.model !== "gemini-3.5-flash-lite" ? "gemini-3.5-flash-lite" : cfg.model;
-    res = await runWithModes(fallbackModel);
-  }
+  // Geçici yoğunlukta (429/502/503) kademeli tekrar dene; Gemini yoğunlukta otomatik flash-lite'a düşsün
+  const res = await withRetry((attempt) => {
+    const modelName =
+      attempt > 0 && isGemini && cfg.model !== "gemini-3.5-flash-lite" ? "gemini-3.5-flash-lite" : cfg.model;
+    return runWithModes(modelName);
+  });
 
   const body = (res.data ?? {}) as OpenAIChatResponse;
   if (!res.ok) {
@@ -242,19 +288,21 @@ async function callAnthropic<S extends z.ZodType>(opts: {
     { role: "user", content: opts.prompt },
   ];
 
-  const res = await postJson(
-    "https://api.anthropic.com/v1/messages",
-    {
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
-    {
-      model: opts.model,
-      max_tokens: Math.max(opts.maxTokens, 2000),
-      system,
-      messages,
-    },
+  const res = await withRetry(() =>
+    postJson(
+      "https://api.anthropic.com/v1/messages",
+      {
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      {
+        model: opts.model,
+        max_tokens: Math.max(opts.maxTokens, 2000),
+        system,
+        messages,
+      },
+    ),
   );
 
   const body = (res.data ?? {}) as AnthropicResponse;
@@ -361,6 +409,10 @@ export async function testAIConnection(): Promise<{ ok: true; latencyMs: number;
     task: "other",
   });
   const provider = getProvider();
-  const model = provider === "anthropic" ? MODELS.fast : openAISettings().model;
+  const settings = readSettings();
+  const model =
+    provider === "anthropic"
+      ? settings.anthropicModelFast || settings.anthropicModelSmart || MODELS.fast
+      : openAISettings().model;
   return { ok: true, latencyMs: Date.now() - started, model };
 }

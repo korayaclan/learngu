@@ -18,6 +18,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     name: Build Android APK
@@ -25,17 +29,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "mobile/package-lock.json"
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "21"
@@ -73,7 +77,7 @@ jobs:
           cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Learngu-${VERSION}-b${CODE}-android.apk"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: learngu-android-apk
           path: Learngu-*-android.apk
@@ -88,13 +92,13 @@ jobs:
           CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
           TAG="v${VERSION}-android.${CODE}"
           APK="Learngu-${VERSION}-b${CODE}-android.apk"
-          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android sürümü (**v%s · build %s**).\n\n### Yenilikler\n- Sabit imza anahtarı ve çakışmasız paket kimliği (\`app.learngu.mobile\`): bundan sonraki tüm güncellemeler veri kaybı olmadan doğrudan üzerine kurulur.\n- Uygulama içi otomatik güncelleme (**In-App Update**): yeni sürüm çıktığında üst şeritten veya **Ayarlar → Uygulama Güncellemeleri** bölümünden tek dokunuşla indirip kurabilirsin.\n- Windows sürümüyle uyumlu **Plus Jakarta Sans** yazı tipi, ferah açık lavanta-mor tema ve üst çubukta tek dokunuş **☀️ / 🌙** koyu tema geçişi.\n- API olmadan açılabilme ve Aralık 2026 güncel yapay zekâ sağlayıcıları.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
+          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android sürümü (**v%s · build %s**).\n\n### Yenilikler\n- Sabit imza anahtarı ve çakışmasız paket kimliği (\`app.learngu.mobile\`): tüm güncellemeler veri kaybı olmadan doğrudan üzerine kurulur.\n- Android paylaş/kaydet menüsü üzerinden güvenilir JSON veri yedeği dışa aktarma.\n- Uygulama içi otomatik güncelleme (**In-App Update**), Açık/Koyu tema ve Aralık 2026 güncel yapay zekâ sağlayıcıları.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTES" --latest
-            gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" \
+            gh release create "$TAG" \
               --title "Learngu v${VERSION} Android (build ${CODE})" \
               --notes "$NOTES" \
               --latest
           fi
+          gh release upload "$TAG" "$APK" --clobber || (sleep 3 && gh release upload "$TAG" "$APK" --clobber)

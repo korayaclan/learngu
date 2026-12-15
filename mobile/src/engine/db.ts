@@ -214,6 +214,29 @@ function hydrateStore(raw: SerializedStore) {
   state = next;
 }
 
+const MAX_AI_CALLS = 200;
+
+function pruneAiCalls(): boolean {
+  const calls = state.tables.aiCall;
+  if (calls.length <= MAX_AI_CALLS) return false;
+  const labelledIds = new Set(state.tables.aiLabel.map((l) => l.callId));
+  const removable = calls.length - MAX_AI_CALLS;
+  let removed = 0;
+  const kept: AiCall[] = [];
+  for (const row of calls) {
+    if (removed < removable && !labelledIds.has(row.id)) {
+      removed++;
+      continue;
+    }
+    kept.push(row);
+  }
+  if (removed > 0) {
+    state.tables.aiCall = kept;
+    return true;
+  }
+  return false;
+}
+
 export async function initDb(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
@@ -228,6 +251,9 @@ export async function initDb(): Promise<void> {
       }
       if (saved && saved.version === 1) {
         hydrateStore(saved);
+        if (pruneAiCalls()) {
+          persist();
+        }
       }
       if (typeof document !== "undefined") {
         document.addEventListener("visibilitychange", () => {
@@ -599,6 +625,7 @@ function makeModel<K extends TableName>(name: K) {
       const id = state.nextIds[name]++;
       const created = applyDefaults(name, args.data, id);
       rows().push(created);
+      if (name === "aiCall") pruneAiCalls();
       persist();
       return applySelect(created, args.select) as unknown as Row;
     },

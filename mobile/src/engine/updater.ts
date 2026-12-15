@@ -4,11 +4,12 @@ import { Capacitor, CapacitorHttp, registerPlugin, type PluginListenerHandle } f
 export const UPDATE_REPO = "korayaclan/learngu";
 
 /** Build zamanı yedek değerleri (native tarafta PackageManager'dan okunur). */
-export const FALLBACK_VERSION_NAME = "0.2.6";
-export const FALLBACK_VERSION_CODE = 9;
+export const FALLBACK_VERSION_NAME = "0.2.7";
+export const FALLBACK_VERSION_CODE = 10;
 
 interface AppUpdaterPluginInterface {
   setSystemBarBackground(options: { color: string }): Promise<void>;
+  shareBackupFile(options: { fileName: string; content: string; title?: string }): Promise<{ status: "shared" }>;
   getAppVersion(): Promise<{ versionName: string; versionCode: number }>;
   downloadAndInstall(options: { url: string; fileName: string }): Promise<{ status: "installing" | "permission_required" }>;
   installDownloaded(options: { fileName: string }): Promise<{ status: "installing" | "permission_required" }>;
@@ -27,6 +28,12 @@ export async function setSystemBarBackground(color: string): Promise<void> {
   } catch {
     // eski native sürümde sessizce yoksay
   }
+}
+
+export async function shareBackupFile(fileName: string, content: string, title?: string): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  await AppUpdater.shareBackupFile({ fileName, content, title });
+  return true;
 }
 
 export type InstalledVersion = {
