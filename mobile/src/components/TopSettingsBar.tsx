@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Moon, Settings, Sun } from "lucide-react";
+import { BetaBadge } from "@/components/beta-badge";
 import { useLocale, useT } from "@/components/i18n-provider";
+import { LangBadge } from "@/components/lang-badge";
+import { getTargetLanguage } from "@/lib/target-languages";
 import { getActiveProfile } from "../engine/profile";
 import { activeProviderLabel } from "../engine/settings";
 import { useTheme } from "../engine/theme";
@@ -10,11 +13,12 @@ import { useTheme } from "../engine/theme";
 type ProfileHeader = {
   name: string;
   avatar: string;
+  targetLanguage: string;
 };
 
 /**
  * Her ana ekranda üstte duran ince buzlu yardımcı çubuk:
- * - Ana ekranda ("/") çift selamlamayı önlemek için sade "Profil" düğmesi gösterir;
+ * - Ana ekranda ("/") aktif profili ve dil rozetini ("Koray EN") gösterir ve profil ekranını açar;
  *   diğer sekmelerde günün saatine göre kişiselleştirilmiş karşılama ("Günaydın Koray", "İyi akşamlar Koray") gösterir.
  * - Sağ üstte tek dokunuş Açık / Koyu tema geçişi + API ve Ayarlar ekranı (/setup).
  */
@@ -35,9 +39,12 @@ export function TopSettingsBar() {
       void getActiveProfile().then((p) => {
         if (!p) return setProfile(null);
         setProfile((prev) =>
-          prev && prev.name === p.name && prev.avatar === p.avatar
+          prev &&
+          prev.name === p.name &&
+          prev.avatar === p.avatar &&
+          prev.targetLanguage === p.targetLanguage
             ? prev
-            : { name: p.name, avatar: p.avatar },
+            : { name: p.name, avatar: p.avatar, targetLanguage: p.targetLanguage },
         );
       });
     };
@@ -55,16 +62,15 @@ export function TopSettingsBar() {
   const isHome = pathname === "/";
   const greeting = m.today.greeting(hour);
   const displayName = profile?.name?.trim() || "";
+  const target = profile ? getTargetLanguage(profile.targetLanguage) : null;
   const leftLabel = isHome
-    ? isTr
-      ? "Profiller"
-      : "Profiles"
+    ? displayName || (isTr ? "Profiller" : "Profiles")
     : displayName
       ? `${greeting} ${displayName}`
       : greeting;
 
   return (
-    <header className="bg-background/80 sticky top-0 z-30 backdrop-blur-md">
+    <header className="bg-background/80 sticky top-0 z-30 shrink-0 backdrop-blur-md">
       <div className="mx-auto flex h-11 w-full max-w-2xl items-center justify-between gap-2 px-3 sm:px-6">
         <Link
           href="/profiles"
@@ -75,6 +81,8 @@ export function TopSettingsBar() {
             {profile?.avatar || "👤"}
           </span>
           <span className="truncate">{leftLabel}</span>
+          {isHome && target && <LangBadge code={target.code} />}
+          {isHome && target?.beta && <BetaBadge />}
         </Link>
         <div className="flex shrink-0 items-center gap-1.5">
           <button

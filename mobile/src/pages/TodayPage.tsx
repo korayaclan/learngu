@@ -5,7 +5,6 @@ import { AlphabetHomeCard } from "@/app/alphabet/alphabet-home-card";
 import { BetaBadge } from "@/components/beta-badge";
 import { BlockIcon } from "@/components/block-icon";
 import { useLocale, useT } from "@/components/i18n-provider";
-import { LangBadge } from "@/components/lang-badge";
 import { Logo } from "@/components/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -91,18 +90,6 @@ export function TodayPage() {
           <div>
             <div className="mb-3 flex items-center gap-2">
               <Logo markClassName="size-7" />
-              <Link
-                href="/profiles"
-                title={m.profiles.switch}
-                className="bg-card/70 ring-foreground/10 hover:bg-accent inline-flex max-w-44 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-sm font-semibold ring-1 transition-colors"
-              >
-                <span aria-hidden className="text-base leading-none">
-                  {profile.avatar}
-                </span>
-                <span className="truncate">{profile.name || m.profiles.unnamed}</span>
-                <LangBadge code={target.code} />
-                {target.beta && <BetaBadge />}
-              </Link>
             </div>
             <p className="text-muted-foreground text-sm capitalize">{date}</p>
             <h1 className="text-3xl font-extrabold">

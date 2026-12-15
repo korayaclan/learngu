@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -24,6 +25,23 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    @PluginMethod
+    public void setSystemBarBackground(PluginCall call) {
+        final String colorStr = call.getString("color", "#faf9ff");
+        if (getActivity() == null) {
+            call.resolve();
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                int color = Color.parseColor(colorStr);
+                getActivity().getWindow().getDecorView().setBackgroundColor(color);
+            } catch (Exception ignored) {
+            }
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void getAppVersion(PluginCall call) {

@@ -16,6 +16,7 @@ import { SCENARIOS } from "@/lib/scenarios";
 import { TopSettingsBar } from "./components/TopSettingsBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { initTheme } from "./engine/theme";
+import { setSystemBarBackground } from "./engine/updater";
 import { AlphabetPage } from "./pages/AlphabetPage";
 import { PlacementPage } from "./pages/PlacementPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
@@ -65,6 +66,12 @@ class ErrorBoundary extends React.Component<
   }
 }
 
+function isEditableElement(el: Element | null): boolean {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || (el as HTMLElement).isContentEditable;
+}
+
 function AppShell() {
   const { pathname, refreshKey } = useMobileRouter();
   const [localeState, setLocaleState] = useState<LocaleState>({ native: "tr", target: "en" });
@@ -75,12 +82,79 @@ function AppShell() {
     const syncStatusBar = () => {
       if (!Capacitor.isNativePlatform()) return;
       const dark = document.documentElement.classList.contains("dark");
+      const bg = dark ? "#16122b" : "#faf9ff";
       void StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => {});
-      void StatusBar.setBackgroundColor({ color: dark ? "#16122b" : "#faf9ff" }).catch(() => {});
+      void StatusBar.setBackgroundColor({ color: bg }).catch(() => {});
+      void setSystemBarBackground(bg);
     };
     syncStatusBar();
     window.addEventListener("learngu:theme-changed", syncStatusBar);
     return () => window.removeEventListener("learngu:theme-changed", syncStatusBar);
+  }, []);
+
+  useEffect(() => {
+    let baseHeight = Math.max(window.innerHeight, window.visualViewport?.height ?? 0);
+    let wasOpen = false;
+    let blurTimer: number | null = null;
+
+    const applyState = (open: boolean) => {
+      document.documentElement.classList.toggle("keyboard-open", open);
+      if (wasOpen && !open) {
+        // Klavye kapandığında Android WebView'ın sayfayı yukarıda bırakmasını önle
+        requestAnimationFrame(() => window.scrollTo(0, 0));
+      }
+      wasOpen = open;
+    };
+
+    const evaluate = () => {
+      const currentH = Math.min(
+        window.innerHeight,
+        window.visualViewport?.height ?? window.innerHeight,
+      );
+      if (currentH > baseHeight) baseHeight = currentH;
+      const shrunk = baseHeight - currentH > 120;
+      const focused = isEditableElement(document.activeElement);
+      applyState(shrunk || (focused && baseHeight - currentH > 60));
+    };
+
+    const onOrientation = () => {
+      baseHeight = Math.max(window.innerHeight, window.visualViewport?.height ?? 0);
+      applyState(false);
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (blurTimer) {
+        window.clearTimeout(blurTimer);
+        blurTimer = null;
+      }
+      if (isEditableElement(e.target as Element | null)) {
+        window.setTimeout(evaluate, 120);
+      }
+    };
+
+    const onFocusOut = () => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        if (!isEditableElement(document.activeElement)) {
+          evaluate();
+        }
+      }, 150);
+    };
+
+    window.addEventListener("resize", evaluate);
+    window.visualViewport?.addEventListener("resize", evaluate);
+    window.addEventListener("orientationchange", onOrientation);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      window.removeEventListener("resize", evaluate);
+      window.visualViewport?.removeEventListener("resize", evaluate);
+      window.removeEventListener("orientationchange", onOrientation);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      document.documentElement.classList.remove("keyboard-open");
+    };
   }, []);
 
   useEffect(() => {
@@ -129,7 +203,11 @@ function AppShell() {
       screen = <ReadClient key={`read-${routeKey}`} />;
       break;
     case "/speak":
-      screen = <SpeakClient key={`speak-${routeKey}`} scenarios={SCENARIOS} />;
+      screen = (
+        <div className="mobile-speak-root flex flex-1 flex-col">
+          <SpeakClient key={`speak-${routeKey}`} scenarios={SCENARIOS} />
+        </div>
+      );
       break;
     case "/progress":
       screen = <ProgressPage key={`progress-${routeKey}`} />;

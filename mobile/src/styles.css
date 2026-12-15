@@ -47,6 +47,41 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
+/* Klavye açıkken alttaki yüzen menüyü gizle ve alt boşluğu kaldır */
+html.keyboard-open nav[aria-label] {
+  display: none !important;
+}
+
+html.keyboard-open body {
+  padding-bottom: 0 !important;
+}
+
+/* Konuşma (ChatView) ekranı: üst çubuk ve alt menü/klavye arasına tam sığar;
+   klavye açılıp kapansa da ekran yukarı kaçıp kilitli kalmaz. */
+html:has(.mobile-speak-root > main > header),
+body:has(.mobile-speak-root > main > header) {
+  height: 100%;
+  overflow: hidden;
+}
+
+body:has(.mobile-speak-root > main > header) #root {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mobile-speak-root:has(> main > header) {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mobile-speak-root > main:has(> header) {
+  height: 100% !important;
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* Çok dar ekranlarda (<360px) alt menü etiketlerinin kesilmemesi için ince ayar */
 @media (max-width: 360px) {
   .glass-bar a {

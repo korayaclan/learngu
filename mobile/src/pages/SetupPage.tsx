@@ -655,20 +655,53 @@ export function SetupPage() {
               </p>
             </div>
 
-            <dl className="grid grid-cols-1 gap-2 rounded-xl bg-muted/50 p-3 text-xs sm:grid-cols-2">
-              <div>
+            <dl className="grid grid-cols-1 gap-3 rounded-xl bg-muted/50 p-3.5 text-xs sm:grid-cols-2">
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{isTr ? "Orijinal Proje & Geliştirici" : "Original Project & Author"}</dt>
                 <dd className="font-semibold">Berke Türk · Learngu</dd>
+                <dd>
+                  <a
+                    href="https://github.com/berke-turk/learngu"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                  >
+                    <ExternalLink className="size-3 shrink-0" />
+                    <span>github.com/berke-turk/learngu</span>
+                  </a>
+                </dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{isTr ? "Android Sürümü" : "Android Edition"}</dt>
-                <dd className="font-semibold">Koray Açlan · korayaclan/learngu</dd>
+                <dd className="font-semibold">Koray Aclan</dd>
+                <dd>
+                  <a
+                    href="https://github.com/korayaclan/learngu"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                  >
+                    <ExternalLink className="size-3 shrink-0" />
+                    <span>github.com/korayaclan/learngu</span>
+                  </a>
+                </dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{isTr ? "Lisans" : "License"}</dt>
                 <dd className="font-semibold">GNU AGPL-3.0-or-later</dd>
+                <dd>
+                  <a
+                    href="https://github.com/berke-turk/learngu/blob/main/LICENSE"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                  >
+                    <ExternalLink className="size-3 shrink-0" />
+                    <span>GNU AGPL-3.0</span>
+                  </a>
+                </dd>
               </div>
-              <div>
+              <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground">{isTr ? "Sürüm" : "Version"}</dt>
                 <dd className="font-semibold">
                   v{installed?.versionName ?? FALLBACK_VERSION_NAME} (build {installed?.versionCode ?? FALLBACK_VERSION_CODE})
@@ -678,38 +711,12 @@ export function SetupPage() {
 
             <div className="flex flex-wrap gap-2">
               <a
-                href="https://github.com/berke-turk/learngu"
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ExternalLink className="size-3.5" />
-                {isTr ? "Orijinal GitHub (berke-turk)" : "Upstream GitHub"}
-              </a>
-              <a
-                href="https://github.com/korayaclan/learngu"
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ExternalLink className="size-3.5" />
-                {isTr ? "Android GitHub (korayaclan)" : "Android GitHub"}
-              </a>
-              <a
-                href="https://github.com/berke-turk/learngu/blob/main/LICENSE"
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ExternalLink className="size-3.5" />
-                GNU AGPL-3.0
-              </a>
-              <a
                 href="https://github.com/korayaclan/learngu/issues"
                 target="_blank"
                 rel="noreferrer"
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
               >
+                <ExternalLink className="size-3.5" />
                 {isTr ? "Sorun Bildir" : "Report Issue"}
               </a>
             </div>
