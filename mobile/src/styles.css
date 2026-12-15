@@ -7,8 +7,22 @@
 @source "./";
 
 :root {
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Windows sürümüyle birebir aynı yazı tipi ve ferah lavanta-mor renk uyumu */
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Windows masaüstü ekranlarındaki parlak mor-mercan başlık ışıltısı (Açık & Koyu) */
+.brand-glow {
+  background:
+    radial-gradient(125% 95% at 0% 0%, oklch(0.6 0.22 283 / 0.19), transparent 62%),
+    radial-gradient(95% 85% at 100% 0%, oklch(0.75 0.165 42 / 0.16), transparent 58%);
+}
+
+.dark .brand-glow {
+  background:
+    radial-gradient(125% 95% at 0% 0%, oklch(0.62 0.21 283 / 0.26), transparent 62%),
+    radial-gradient(95% 85% at 100% 0%, oklch(0.72 0.155 42 / 0.16), transparent 58%);
 }
 
 html,

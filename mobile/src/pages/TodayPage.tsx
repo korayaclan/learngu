@@ -144,7 +144,13 @@ export function TodayPage() {
                 </p>
               </div>
               {t.next?.href ? (
-                <Link href={t.next.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-fit")}>
+                <Link
+                  href={t.next.href}
+                  className={cn(
+                    buttonVariants({ size: "lg" }),
+                    "w-full rounded-full px-5 shadow-[0_10px_24px_-10px_oklch(0.5_0.235_283/0.65)] sm:w-fit",
+                  )}
+                >
                   <BlockIcon block={t.next.key} className="size-4" />{" "}
                   {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
                 </Link>

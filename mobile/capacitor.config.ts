@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: "app.learngu.android",
+  appId: "app.learngu.mobile",
   appName: "Learngu",
   webDir: "dist",
   android: {

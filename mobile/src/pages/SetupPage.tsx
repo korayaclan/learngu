@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Download, RefreshCw } from "lucide-react";
 import { useLocale, useT } from "@/components/i18n-provider";
 import { Logo } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,6 +11,15 @@ import { api } from "@/lib/api-client";
 import { LANGUAGES } from "@/lib/languages";
 import { exportDatabaseSnapshot, importDatabaseSnapshot } from "../engine/db";
 import { ANTHROPIC_MODELS, MOBILE_AI_PRESETS, type MobileOpenAIPreset } from "../engine/settings";
+import { useTheme, type ThemeMode } from "../engine/theme";
+import {
+  checkForUpdate,
+  downloadAndInstallUpdate,
+  getInstalledVersion,
+  retryInstallUpdate,
+  type InstalledVersion,
+  type UpdateInfo,
+} from "../engine/updater";
 
 type MobileSetupState = {
   needsSetup: boolean;
@@ -34,26 +44,12 @@ const PROVIDER_ORDER: ProviderTab[] = [
   "custom",
 ];
 
-const THEME_KEY = "learngu.theme";
-type ThemeMode = "system" | "light" | "dark";
-
-export function applyTheme(mode: ThemeMode) {
-  const root = document.documentElement;
-  const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  const isDark = mode === "dark" || (mode === "system" && prefersDark);
-  root.classList.toggle("dark", isDark);
-}
-
-export function initTheme() {
-  const saved = (localStorage.getItem(THEME_KEY) as ThemeMode | null) ?? "system";
-  applyTheme(saved);
-}
-
 export function SetupPage() {
   const t = useT().setup;
   const locale = useLocale();
   const isTr = locale === "tr";
   const router = useRouter();
+  const { mode: theme, setMode: changeTheme } = useTheme();
 
   const [state, setState] = useState<MobileSetupState | null>(null);
   const [tab, setTab] = useState<ProviderTab>("gemini");
@@ -64,8 +60,19 @@ export function SetupPage() {
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [theme, setTheme] = useState<ThemeMode>(() => (localStorage.getItem(THEME_KEY) as ThemeMode | null) ?? "system");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // In-App Update durumu
+  const [installed, setInstalled] = useState<InstalledVersion | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updatePhase, setUpdatePhase] = useState<"idle" | "downloading" | "permission" | "uptodate" | "error">("idle");
+  const [updateProgress, setUpdateProgress] = useState(0);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void getInstalledVersion().then(setInstalled);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -185,6 +192,47 @@ export function SetupPage() {
     }
   }
 
+  async function handleCheckUpdate() {
+    setUpdateChecking(true);
+    setUpdateError(null);
+    setUpdatePhase("idle");
+    try {
+      const res = await checkForUpdate();
+      setUpdateInfo(res);
+      if (!res.available) setUpdatePhase("uptodate");
+    } catch (err) {
+      setUpdateError((err as Error).message);
+      setUpdatePhase("error");
+    } finally {
+      setUpdateChecking(false);
+    }
+  }
+
+  async function handleDownloadUpdate() {
+    if (!updateInfo) return;
+    setUpdatePhase("downloading");
+    setUpdateProgress(0);
+    setUpdateError(null);
+    try {
+      const status = await downloadAndInstallUpdate(updateInfo, setUpdateProgress);
+      setUpdatePhase(status === "permission_required" ? "permission" : "idle");
+    } catch (err) {
+      setUpdateError((err as Error).message);
+      setUpdatePhase("error");
+    }
+  }
+
+  async function handleRetryInstall() {
+    if (!updateInfo) return;
+    try {
+      const status = await retryInstallUpdate(updateInfo.apkName);
+      if (status === "installing") setUpdatePhase("idle");
+    } catch (err) {
+      setUpdateError((err as Error).message);
+      setUpdatePhase("error");
+    }
+  }
+
   async function handleExport() {
     try {
       const snapshot = await exportDatabaseSnapshot();
@@ -210,12 +258,6 @@ export function SetupPage() {
     } catch (err) {
       setError((err as Error).message);
     }
-  }
-
-  function changeTheme(mode: ThemeMode) {
-    setTheme(mode);
-    localStorage.setItem(THEME_KEY, mode);
-    applyTheme(mode);
   }
 
   const ready = Boolean(state && !state.needsSetup);
@@ -278,7 +320,7 @@ export function SetupPage() {
               <Button variant="outline" size="sm" onClick={runTest} disabled={testing}>
                 {testing ? (isTr ? "Test ediliyor…" : "Testing…") : isTr ? "Bağlantıyı test et" : "Test"}
               </Button>
-              <Link href="/" className={buttonVariants({ size: "sm" })}>
+              <Link href="/" className={`${buttonVariants({ size: "sm" })} rounded-full px-4`}>
                 {t.start}
               </Link>
             </div>
@@ -403,6 +445,7 @@ export function SetupPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
+                className="rounded-full px-4"
                 disabled={
                   busy ||
                   (tab === "anthropic"
@@ -424,6 +467,81 @@ export function SetupPage() {
               )}
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-semibold">🔄 {isTr ? "Uygulama Güncellemeleri" : "App Updates"}</h2>
+              <p className="text-muted-foreground text-xs">
+                {isTr ? "Kurulu sürüm:" : "Installed version:"}{" "}
+                <strong>
+                  v{installed?.versionName ?? "0.2.1"} (build {installed?.versionCode ?? 4})
+                </strong>
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleCheckUpdate()}
+              disabled={updateChecking || updatePhase === "downloading"}
+            >
+              <RefreshCw className={`size-3.5 ${updateChecking ? "animate-spin" : ""}`} />
+              {updateChecking ? (isTr ? "Kontrol ediliyor…" : "Checking…") : isTr ? "Denetle" : "Check"}
+            </Button>
+          </div>
+
+          {updatePhase === "uptodate" && (
+            <p className="text-success text-xs font-medium">
+              ✓ {isTr ? "En güncel sürümü kullanıyorsun." : "You are on the latest version."}
+            </p>
+          )}
+          {updateError && <p className="text-destructive text-xs">{updateError}</p>}
+
+          {updateInfo?.available && (
+            <div className="bg-primary/8 ring-primary/25 flex flex-col gap-2 rounded-xl p-3 text-sm ring-1">
+              <p className="font-semibold">
+                {isTr ? `Yeni sürüm mevcut: v${updateInfo.latestVersion}` : `New version: v${updateInfo.latestVersion}`}
+                {updateInfo.latestBuildCode > 0 && ` (build ${updateInfo.latestBuildCode})`}
+                {updateInfo.apkSize > 0 && ` · ${(updateInfo.apkSize / 1024 / 1024).toFixed(1)} MB`}
+              </p>
+              {updateInfo.notes && (
+                <p className="text-muted-foreground line-clamp-3 whitespace-pre-line text-xs">{updateInfo.notes}</p>
+              )}
+              {updatePhase === "downloading" ? (
+                <div className="flex flex-col gap-1">
+                  <div className="bg-muted h-2 overflow-hidden rounded-full">
+                    <div
+                      className="bg-primary h-full rounded-full transition-[width]"
+                      style={{ width: `${updateProgress}%` }}
+                    />
+                  </div>
+                  <p className="text-muted-foreground text-xs tabular-nums">
+                    {isTr ? `APK indiriliyor… %${updateProgress}` : `Downloading APK… ${updateProgress}%`}
+                  </p>
+                </div>
+              ) : updatePhase === "permission" ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-muted-foreground text-xs">
+                    {isTr
+                      ? "Android ayarlarından Learngu için yükleme iznini açıp aşağıdan kurulumu başlat."
+                      : "Enable install permission for Learngu in Android Settings, then tap install."}
+                  </p>
+                  <Button size="sm" className="w-fit rounded-full" onClick={() => void handleRetryInstall()}>
+                    {isTr ? "İndirilen APK'yı kur" : "Install downloaded APK"}
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" className="w-fit rounded-full px-4" onClick={() => void handleDownloadUpdate()}>
+                  <Download className="size-3.5" />
+                  {isTr ? "Uygulama içinden indir ve güncelle" : "Download & update in-app"}
+                </Button>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -453,14 +571,21 @@ export function SetupPage() {
 
       <Card>
         <CardContent className="flex flex-col gap-3">
-          <h2 className="font-semibold">🎨 {isTr ? "Görünüm" : "Appearance"}</h2>
-          <div className="flex gap-2">
+          <div>
+            <h2 className="font-semibold">🎨 {isTr ? "Tema" : "Theme"}</h2>
+            <p className="text-muted-foreground text-xs">
+              {isTr
+                ? "Açık tema Windows sürümüyle aynı lavanta-mor paleti kullanır; koyu tema göz yormayan gece çiviti tonundadır."
+                : "Light uses the signature Windows lavender-violet palette; Dark uses deep indigo night tones."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             {(
               [
-                ["system", isTr ? "Sistem" : "System"],
-                ["light", isTr ? "Açık" : "Light"],
-                ["dark", isTr ? "Koyu" : "Dark"],
-              ] as const
+                ["light", isTr ? "☀️ Açık (Windows)" : "☀️ Light (Windows)"],
+                ["dark", isTr ? "🌙 Koyu" : "🌙 Dark"],
+                ["system", isTr ? "📱 Sistem" : "📱 System"],
+              ] as [ThemeMode, string][]
             ).map(([id, label]) => (
               <Button
                 key={id}
@@ -512,7 +637,7 @@ export function SetupPage() {
         <Link href="/profiles" className="underline">
           {isTr ? "Profilleri yönet" : "Manage profiles"}
         </Link>{" "}
-        · Learngu Android (GNU AGPL-3.0)
+        · Learngu Android v{installed?.versionName ?? "0.2.1"} (GNU AGPL-3.0)
       </p>
     </main>
   );

@@ -3,12 +3,20 @@ apply plugin: 'com.android.application'
 android {
     namespace = "app.learngu.android"
     compileSdk = rootProject.ext.compileSdkVersion
+    signingConfigs {
+        debug {
+            storeFile file('learngu-debug.keystore')
+            storePassword 'android'
+            keyAlias 'learngudebug'
+            keyPassword 'android'
+        }
+    }
     defaultConfig {
-        applicationId "app.learngu.android"
+        applicationId "app.learngu.mobile"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "0.2.0"
+        versionCode 4
+        versionName "0.2.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -17,6 +25,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

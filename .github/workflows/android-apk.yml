@@ -68,14 +68,15 @@ jobs:
 
       - name: Rename APK artifact
         run: |
-          VERSION=$(node -p "require('./mobile/package.json').version")
-          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Learngu-${VERSION}-android-debug.apk"
+          VERSION=$(grep -oP 'versionName\s+"\K[^"]+' mobile/android/app/build.gradle)
+          CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk "Learngu-${VERSION}-b${CODE}-android.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: learngu-android-debug-apk
-          path: Learngu-*-android-debug.apk
+          name: learngu-android-apk
+          path: Learngu-*-android.apk
           retention-days: 30
 
       - name: Publish APK to GitHub Release
@@ -83,13 +84,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(node -p "require('./mobile/package.json').version")
-          TAG="v${VERSION}-android.1"
-          APK="Learngu-${VERSION}-android-debug.apk"
+          VERSION=$(grep -oP 'versionName\s+"\K[^"]+' mobile/android/app/build.gradle)
+          CODE=$(grep -oP 'versionCode\s+\K\d+' mobile/android/app/build.gradle)
+          TAG="v${VERSION}-android.${CODE}"
+          APK="Learngu-${VERSION}-b${CODE}-android.apk"
+          NOTES=$(printf "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android sürümü (**v%s · build %s**).\n\n### Yenilikler\n- Sabit imza anahtarı ve çakışmasız paket kimliği (\`app.learngu.mobile\`): bundan sonraki tüm güncellemeler veri kaybı olmadan doğrudan üzerine kurulur.\n- Uygulama içi otomatik güncelleme (**In-App Update**): yeni sürüm çıktığında üst şeritten veya **Ayarlar → Uygulama Güncellemeleri** bölümünden tek dokunuşla indirip kurabilirsin.\n- Windows sürümüyle uyumlu **Plus Jakarta Sans** yazı tipi, ferah açık lavanta-mor tema ve üst çubukta tek dokunuş **☀️ / 🌙** koyu tema geçişi.\n- API olmadan açılabilme ve Aralık 2026 güncel yapay zekâ sağlayıcıları.\n\n> Lisans: GNU AGPL-3.0 (upstream: \`berke-turk/learngu\`).\n<!-- versionCode:%s -->\n" "$VERSION" "$CODE" "$CODE")
           if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES" --latest
             gh release upload "$TAG" "$APK" --clobber
           else
             gh release create "$TAG" "$APK" \
-              --title "Learngu v${VERSION} Android (APK)" \
-              --notes "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android APK sürümü (GNU AGPL-3.0)."
+              --title "Learngu v${VERSION} Android (build ${CODE})" \
+              --notes "$NOTES" \
+              --latest
           fi

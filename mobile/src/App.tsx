@@ -14,11 +14,13 @@ import { getNativeLanguage } from "@/lib/i18n/server";
 import { getActiveProfile } from "@/lib/profile";
 import { SCENARIOS } from "@/lib/scenarios";
 import { TopSettingsBar } from "./components/TopSettingsBar";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { initTheme } from "./engine/theme";
 import { AlphabetPage } from "./pages/AlphabetPage";
 import { PlacementPage } from "./pages/PlacementPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { ProgressPage } from "./pages/ProgressPage";
-import { initTheme, SetupPage } from "./pages/SetupPage";
+import { SetupPage } from "./pages/SetupPage";
 import { TodayPage } from "./pages/TodayPage";
 import { RouterProvider, useMobileRouter } from "./router";
 
@@ -148,6 +150,7 @@ function AppShell() {
     <I18nProvider locale={uiLocale(localeState.native)} native={localeState.native} target={localeState.target}>
       <ErrorBoundary>
         <TopSettingsBar />
+        <UpdateBanner />
         {screen}
         <AppNav />
         <SelectionSpeaker />

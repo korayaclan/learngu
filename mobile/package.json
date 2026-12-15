@@ -1,6 +1,6 @@
 {
   "name": "learngu-mobile",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -21,6 +21,7 @@
     "@capacitor/app": "^8.0.0",
     "@capacitor/core": "^8.7.1",
     "@capacitor/status-bar": "^8.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.88.0",
