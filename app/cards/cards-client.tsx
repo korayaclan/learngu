@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Loader2 } from "lucide-react";
 import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -357,7 +358,8 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
       setWord("");
       onAdded();
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message;
+      if (!/iptal|cancel/i.test(msg)) setError(msg);
     } finally {
       setBusy(false);
     }
@@ -374,8 +376,10 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
           value={word}
           onChange={(e) => setWord(e.target.value)}
           placeholder={t.placeholder}
+          disabled={busy}
         />
         <Button type="submit" disabled={!word.trim() || busy}>
+          {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {busy ? m.common.adding : t.add}
         </Button>
       </div>

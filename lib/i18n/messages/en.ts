@@ -351,6 +351,9 @@ export const en = {
       `${n} ${n === 1 ? "mistake was" : "mistakes were"} added to your mistake log; your weak-topic score and next lessons will adapt.`,
     toConversation: "Go to conversation →",
     toCards: "Word cards",
+    changeTopic: "Change topic",
+    exit: "Exit",
+    exitHint: "Your progress is saved automatically — you can resume right where you left off.",
   },
   read: {
     title: "Listening + reading",

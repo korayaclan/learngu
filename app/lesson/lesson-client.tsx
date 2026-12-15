@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,7 +49,8 @@ export function LessonClient() {
       setChoosing(false);
       window.scrollTo({ top: 0 });
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      if (!/iptal|cancel/i.test(msg)) setError(msg);
     } finally {
       setCreating(false);
     }
@@ -58,9 +60,23 @@ export function LessonClient() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-3xl font-extrabold">{m.lesson.title}</h1>
-        {lesson && !choosing && <Progress lesson={lesson} />}
+        {lesson && !choosing && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Progress lesson={lesson} />
+            <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
+              {m.lesson.changeTopic}
+            </Button>
+            <Link
+              href="/"
+              title={m.lesson.exitHint}
+              className={buttonVariants({ variant: "ghost", size: "xs" })}
+            >
+              {m.lesson.exit}
+            </Link>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -159,6 +175,7 @@ function TopicChooser({
         </label>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={() => onCreate(topic)} disabled={creating}>
+            {creating && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {creating ? t.preparing : t.prepare}
           </Button>
           {onCancel && (
@@ -167,7 +184,12 @@ function TopicChooser({
             </Button>
           )}
         </div>
-        {creating && <p className="text-muted-foreground text-xs">{t.preparingHint}</p>}
+        {creating && (
+          <div className="bg-muted/60 text-muted-foreground flex items-start gap-2 rounded-lg px-3 py-2 text-xs">
+            <Loader2 className="text-primary mt-0.5 size-3.5 shrink-0 animate-spin" aria-hidden />
+            <p>{t.preparingHint}</p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -1,5 +1,12 @@
 import { callAITracked, getProvider, testAIConnection } from "./ai";
 import { errorResponse, userError } from "./api-error";
+import {
+  CancelledTaskError,
+  completeBgTask,
+  failBgTask,
+  isBgTaskCancelled,
+  startBgTask,
+} from "./bg-tasks";
 import { db } from "./db";
 import {
   getActiveProfile,
@@ -212,8 +219,32 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
           return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
         }
       }
-      const { card, created } = await addCard(clean);
-      return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
+      const taskId = startBgTask({
+        kind: "card",
+        labelTr: `"${clean}" kartı hazırlanıyor…`,
+        labelEn: `Preparing card "${clean}"…`,
+        doneTr: `"${clean}" kartı eklendi`,
+        doneEn: `Added "${clean}"`,
+        href: "/cards",
+      });
+      try {
+        const { card, created } = await addCard(clean);
+        if (isBgTaskCancelled(taskId)) {
+          if (created) await db.card.delete({ where: { id: card.id } }).catch(() => {});
+          throw new CancelledTaskError();
+        }
+        completeBgTask(taskId, {
+          doneTr: created ? `"${card.front}" kartı eklendi!` : `"${card.front}" zaten ekli`,
+          doneEn: created ? `Added "${card.front}"!` : `"${card.front}" already exists`,
+        });
+        return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
+      } catch (err) {
+        if (err instanceof CancelledTaskError || isBgTaskCancelled(taskId)) {
+          return json({ error: "İşlem iptal edildi.", cancelled: true }, 499);
+        }
+        failBgTask(taskId, err instanceof Error ? err.message : String(err));
+        throw err;
+      }
     }
     if (p === "/api/cards/list" && method === "GET") {
       return json(await listCards());
@@ -259,7 +290,32 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
     }
     if (p === "/api/lesson" && method === "POST") {
       const body = await readBody(init);
-      return json(await createLesson(typeof body.topic === "string" ? body.topic : undefined));
+      const taskId = startBgTask({
+        kind: "lesson",
+        labelTr: "Günlük ders hazırlanıyor…",
+        labelEn: "Preparing daily lesson…",
+        doneTr: "Günlük dersin hazır!",
+        doneEn: "Your daily lesson is ready!",
+        href: "/lesson",
+      });
+      try {
+        const created = await createLesson(typeof body.topic === "string" ? body.topic : undefined);
+        if (isBgTaskCancelled(taskId)) {
+          await db.lesson.delete({ where: { id: created.id } }).catch(() => {});
+          throw new CancelledTaskError();
+        }
+        completeBgTask(taskId, {
+          doneTr: `Ders hazır: ${created.topicLabel}`,
+          doneEn: `Lesson ready: ${created.topicLabel}`,
+        });
+        return json(created);
+      } catch (err) {
+        if (err instanceof CancelledTaskError || isBgTaskCancelled(taskId)) {
+          return json({ error: "Ders hazırlama iptal edildi.", cancelled: true }, 499);
+        }
+        failBgTask(taskId, err instanceof Error ? err.message : String(err));
+        throw err;
+      }
     }
     m = p.match(/^\/api\/lesson\/(\d+)\/answer$/);
     if (m && method === "POST") {
@@ -287,7 +343,32 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
     }
     if (p === "/api/read" && method === "POST") {
       const body = await readBody(init);
-      return json(await createReading(typeof body.topic === "string" ? body.topic : undefined));
+      const taskId = startBgTask({
+        kind: "reading",
+        labelTr: "Okuma metni hazırlanıyor…",
+        labelEn: "Preparing reading text…",
+        doneTr: "Okuma metnin hazır!",
+        doneEn: "Your reading is ready!",
+        href: "/read",
+      });
+      try {
+        const created = await createReading(typeof body.topic === "string" ? body.topic : undefined);
+        if (isBgTaskCancelled(taskId)) {
+          await db.reading.delete({ where: { id: created.id } }).catch(() => {});
+          throw new CancelledTaskError();
+        }
+        completeBgTask(taskId, {
+          doneTr: `Metin hazır: ${created.titleEn}`,
+          doneEn: `Text ready: ${created.titleEn}`,
+        });
+        return json(created);
+      } catch (err) {
+        if (err instanceof CancelledTaskError || isBgTaskCancelled(taskId)) {
+          return json({ error: "Metin hazırlama iptal edildi.", cancelled: true }, 499);
+        }
+        failBgTask(taskId, err instanceof Error ? err.message : String(err));
+        throw err;
+      }
     }
     m = p.match(/^\/api\/read\/(\d+)\/answer$/);
     if (m && method === "POST") {

@@ -13,6 +13,7 @@ import { uiLocale } from "@/lib/i18n";
 import { getNativeLanguage } from "@/lib/i18n/server";
 import { getActiveProfile } from "@/lib/profile";
 import { SCENARIOS } from "@/lib/scenarios";
+import { BackgroundTaskBar } from "./components/BackgroundTaskBar";
 import { TopSettingsBar } from "./components/TopSettingsBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { initTheme } from "./engine/theme";
@@ -234,6 +235,7 @@ function AppShell() {
       <ErrorBoundary>
         <TopSettingsBar />
         <UpdateBanner />
+        <BackgroundTaskBar />
         {screen}
         <AppNav />
         <SelectionSpeaker />

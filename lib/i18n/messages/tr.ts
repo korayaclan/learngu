@@ -334,6 +334,9 @@ export const tr: Messages = {
     wrongAdded: (n) => `${n} yanlışın hata kaydına eklendi; zayıf konu puanın ve sonraki dersler buna göre ayarlanacak.`,
     toConversation: "Konuşmaya geç →",
     toCards: "Kelime kartları",
+    changeTopic: "Konu değiştir",
+    exit: "Çık",
+    exitHint: "İlerlemen otomatik kaydedildi; tekrar girince kaldığın yerden devam edersin.",
   },
   read: {
     title: "Dinleme + okuma",

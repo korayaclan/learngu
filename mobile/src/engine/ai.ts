@@ -1,6 +1,7 @@
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { z } from "zod";
 import { logCall, type AITask } from "@/lib/ai-log";
+import { CancelledTaskError, isAiTaskCancelled } from "./bg-tasks";
 import { aiProviderSetting, anthropicKeySetting, openAISettings, readSettings } from "./settings";
 
 export type AIProvider = "local" | "anthropic" | "openai";
@@ -164,12 +165,19 @@ async function withRetry(runAttempt: (attempt: number) => Promise<HttpResult>): 
   return res;
 }
 
+type FormatMode = "schema" | "json" | "plain";
+type EndpointCapability = { mode: FormatMode; supportsReasoningEffort: boolean };
+const capabilityCache = new Map<string, EndpointCapability>();
+
 async function callOpenAICompat<S extends z.ZodType>(opts: {
   system?: string;
   history: ChatTurn[];
   prompt: string;
   schema: S;
   maxTokens: number;
+  tier: ModelTier;
+  effort?: "low" | "medium" | "high";
+  task?: AITask;
 }): Promise<z.infer<S>> {
   const cfg = openAISettings();
   if (!cfg.baseUrl || !cfg.model) {
@@ -190,7 +198,29 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
     headers["X-Title"] = "Learngu Android";
   }
 
-  const run = async (mode: "schema" | "json" | "plain", modelName: string) => {
+  // Hızlı görevlerde (kart ekleme, çeviri, denetçi) Gemini'de otomatik flash-lite kullan
+  const primaryModel =
+    isGemini && opts.tier === "fast" && cfg.model === "gemini-3.8-flash"
+      ? "gemini-3.5-flash-lite"
+      : cfg.model;
+
+  // Düşünmeli modellerde gereksiz uzun akıl yürütmeyi kıs (kart/çeviri: none, ders/sohbet: low)
+  const desiredReasoning: "none" | "low" | null =
+    isGemini || official
+      ? opts.tier === "fast"
+        ? isGemini
+          ? "none"
+          : "low"
+        : opts.effort === "high"
+          ? null
+          : "low"
+      : null;
+
+  const tokenLimit =
+    opts.tier === "fast" ? Math.max(opts.maxTokens, 1024) : Math.max(opts.maxTokens, 2500);
+
+  const run = async (mode: FormatMode, modelName: string, includeReasoning: boolean) => {
+    if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
     const system =
       mode === "schema"
         ? opts.system
@@ -202,10 +232,11 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
         ...opts.history,
         { role: "user", content: opts.prompt },
       ],
-      ...(official
-        ? { max_completion_tokens: Math.max(opts.maxTokens, 4000) }
-        : { max_tokens: Math.max(opts.maxTokens, 4000) }),
+      ...(official ? { max_completion_tokens: tokenLimit } : { max_tokens: tokenLimit }),
     };
+    if (includeReasoning && desiredReasoning) {
+      body.reasoning_effort = desiredReasoning;
+    }
     if (mode === "schema") {
       body.response_format = {
         type: "json_schema",
@@ -218,20 +249,40 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
   };
 
   const runWithModes = async (modelName: string) => {
-    let res = await run("schema", modelName);
-    if (res.status === 400 || res.status === 422) {
-      res = await run("json", modelName);
+    const cacheKey = `${cfg.baseUrl}|${modelName}`;
+    const cached = capabilityCache.get(cacheKey);
+    const modes: FormatMode[] = cached
+      ? [cached.mode, ...((["schema", "json", "plain"] as FormatMode[]).filter((m) => m !== cached.mode))]
+      : ["schema", "json", "plain"];
+    let useReasoning = cached ? cached.supportsReasoningEffort : Boolean(desiredReasoning);
+
+    let res = await run(modes[0], modelName, useReasoning);
+
+    // Eğer model reasoning_effort parametresini reddederse (400/422) önce onu kapatıp aynı modu dene
+    if ((res.status === 400 || res.status === 422) && useReasoning) {
+      useReasoning = false;
+      res = await run(modes[0], modelName, false);
     }
-    if (res.status === 400 || res.status === 422) {
-      res = await run("plain", modelName);
+
+    let winningMode: FormatMode = modes[0];
+    for (let i = 1; i < modes.length && (res.status === 400 || res.status === 422); i++) {
+      winningMode = modes[i];
+      res = await run(winningMode, modelName, useReasoning);
+    }
+
+    if (res.ok) {
+      capabilityCache.set(cacheKey, { mode: winningMode, supportsReasoningEffort: useReasoning });
     }
     return res;
   };
 
   // Geçici yoğunlukta (429/502/503) kademeli tekrar dene; Gemini yoğunlukta otomatik flash-lite'a düşsün
   const res = await withRetry((attempt) => {
+    if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
     const modelName =
-      attempt > 0 && isGemini && cfg.model !== "gemini-3.5-flash-lite" ? "gemini-3.5-flash-lite" : cfg.model;
+      attempt > 0 && isGemini && primaryModel !== "gemini-3.5-flash-lite"
+        ? "gemini-3.5-flash-lite"
+        : primaryModel;
     return runWithModes(modelName);
   });
 
@@ -276,6 +327,7 @@ async function callAnthropic<S extends z.ZodType>(opts: {
   schema: S;
   model: string;
   maxTokens: number;
+  task?: AITask;
 }): Promise<z.infer<S>> {
   const key = anthropicKeySetting();
   if (!key) throw new AIError("Anthropic API anahtarı eksik. Kurulum ekranından ekle.", "config");
@@ -288,8 +340,9 @@ async function callAnthropic<S extends z.ZodType>(opts: {
     { role: "user", content: opts.prompt },
   ];
 
-  const res = await withRetry(() =>
-    postJson(
+  const res = await withRetry(() => {
+    if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
+    return postJson(
       "https://api.anthropic.com/v1/messages",
       {
         "x-api-key": key,
@@ -298,12 +351,12 @@ async function callAnthropic<S extends z.ZodType>(opts: {
       },
       {
         model: opts.model,
-        max_tokens: Math.max(opts.maxTokens, 2000),
+        max_tokens: Math.max(opts.maxTokens, 1024),
         system,
         messages,
       },
-    ),
-  );
+    );
+  });
 
   const body = (res.data ?? {}) as AnthropicResponse;
   if (!res.ok) {
@@ -335,13 +388,24 @@ export async function callAITracked<S extends z.ZodType>(
   schema: S,
   options: CallAIOptions = {},
 ): Promise<{ data: z.infer<S>; callId: number | null }> {
+  if (isAiTaskCancelled(options.task)) {
+    throw new CancelledTaskError();
+  }
   const provider = getProvider();
   const tier = options.model ?? "fast";
   const settings = readSettings();
+  const openAiCfg = openAISettings();
+  const isGeminiFast =
+    provider !== "anthropic" &&
+    tier === "fast" &&
+    openAiCfg.baseUrl.includes("generativelanguage.googleapis.com") &&
+    openAiCfg.model === "gemini-3.8-flash";
   const modelId =
     provider === "anthropic"
       ? (tier === "smart" ? settings.anthropicModelSmart : settings.anthropicModelFast) || MODELS[tier]
-      : openAISettings().model || "unknown";
+      : isGeminiFast
+        ? "gemini-3.5-flash-lite"
+        : openAiCfg.model || "unknown";
   const history = options.history ?? [];
   const maxTokens = options.maxTokens ?? 1024;
   const started = Date.now();
@@ -356,6 +420,7 @@ export async function callAITracked<S extends z.ZodType>(
             schema,
             model: modelId,
             maxTokens,
+            task: options.task,
           })
         : await callOpenAICompat({
             system: options.system,
@@ -363,6 +428,9 @@ export async function callAITracked<S extends z.ZodType>(
             prompt,
             schema,
             maxTokens,
+            tier,
+            effort: options.effort,
+            task: options.task,
           });
     const callId = await logCall({
       task: options.task ?? "other",
@@ -376,16 +444,18 @@ export async function callAITracked<S extends z.ZodType>(
     });
     return { data, callId };
   } catch (err) {
-    await logCall({
-      task: options.task ?? "other",
-      provider,
-      model: modelId,
-      system: options.system,
-      history,
-      prompt,
-      error: err instanceof Error ? err.message : String(err),
-      latencyMs: Date.now() - started,
-    });
+    if (!(err instanceof CancelledTaskError)) {
+      await logCall({
+        task: options.task ?? "other",
+        provider,
+        model: modelId,
+        system: options.system,
+        history,
+        prompt,
+        error: err instanceof Error ? err.message : String(err),
+        latencyMs: Date.now() - started,
+      });
+    }
     throw err;
   }
 }
