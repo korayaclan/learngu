@@ -7,8 +7,9 @@ import { getProfile, getProfileId, getTargetPack } from "@/lib/profile";
 import { targetPack } from "@/lib/prompts/target";
 import { getWeakTopicScores } from "@/lib/learning";
 import { markBlockCompleted } from "@/lib/study";
-import type { AnswerResult, LessonDTO, LessonStateDTO, TopicOption } from "@/lib/lesson-types";
+import type { AnswerResult, CompletedLessonDTO, LessonDTO, LessonStateDTO, TopicOption } from "@/lib/lesson-types";
 import { getLocale, getNativeLanguageForAI } from "@/lib/i18n/server";
+import type { Locale } from "@/lib/i18n";
 import { getLanguage } from "@/lib/languages";
 import { mistakeLabel, type MistakeType } from "@/lib/mistake-types";
 import {
@@ -64,6 +65,19 @@ async function toDTO(l: Lesson): Promise<LessonDTO> {
   };
 }
 
+function toCompletedDTO(l: Lesson, locale: Locale): CompletedLessonDTO {
+  const { draft } = parseContent(l);
+  return {
+    id: l.id,
+    date: l.date,
+    topic: l.topic,
+    topicLabel: mistakeLabel(l.topic, locale),
+    titleTr: draft.titleTr,
+    score: l.score ?? 0,
+    total: draft.exercises.length,
+  };
+}
+
 /** Konu listesi: zayıf konu puanına göre, sonra müfredat sırasına göre. */
 async function getTopicOptions(): Promise<TopicOption[]> {
   const scores = new Map((await getWeakTopicScores()).map((s) => [s.type, s.score]));
@@ -94,11 +108,19 @@ async function pickTopic(options: TopicOption[]): Promise<string> {
 }
 
 export async function getLessonState(): Promise<LessonStateDTO> {
-  const [lesson, topics] = await Promise.all([
-    db.lesson.findFirst({ where: { profileId: await getProfileId(), date: dayKey() }, orderBy: { createdAt: "desc" } }),
+  const profileId = await getProfileId();
+  const [activeLesson, completedRows, topics, locale] = await Promise.all([
+    db.lesson.findFirst({ where: { profileId, date: dayKey(), score: null }, orderBy: { createdAt: "desc" } }),
+    db.lesson.findMany({ where: { profileId, score: { not: null } }, orderBy: { createdAt: "desc" }, take: 20 }),
     getTopicOptions(),
+    getLocale(),
   ]);
-  return { lesson: lesson ? await toDTO(lesson) : null, suggestedTopic: await pickTopic(topics), topics };
+  return {
+    lesson: activeLesson ? await toDTO(activeLesson) : null,
+    completedLessons: completedRows.map((l) => toCompletedDTO(l, locale)),
+    suggestedTopic: await pickTopic(topics),
+    topics,
+  };
 }
 
 export async function getLesson(id: number) {

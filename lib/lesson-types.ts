@@ -37,8 +37,19 @@ export type LessonDTO = {
 
 export type TopicOption = { type: string; label: string; score: number };
 
+export type CompletedLessonDTO = {
+  id: number;
+  date: string;
+  topic: string;
+  topicLabel: string;
+  titleTr: string;
+  score: number;
+  total: number;
+};
+
 export type LessonStateDTO = {
   lesson: LessonDTO | null;
+  completedLessons: CompletedLessonDTO[];
   suggestedTopic: string;
   /** Seçilebilecek konular; zayıf konu puanına göre sıralı. */
   topics: TopicOption[];

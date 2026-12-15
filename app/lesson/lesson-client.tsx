@@ -2,20 +2,42 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Loader2 } from "lucide-react";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useFillLang, useT } from "@/components/i18n-provider";
+import { useFillLang, useLocale, useT } from "@/components/i18n-provider";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
-import type { AnswerResult, ExerciseDTO, LessonDTO, LessonStateDTO } from "@/lib/lesson-types";
+import { INTL_LOCALE } from "@/lib/i18n";
+import type { AnswerResult, CompletedLessonDTO, ExerciseDTO, LessonDTO, LessonStateDTO } from "@/lib/lesson-types";
 import { cn } from "@/lib/utils";
 
 type Tts = ReturnType<typeof useSpeechSynthesis>;
+
+function toCompletedSummary(l: LessonDTO): CompletedLessonDTO {
+  return {
+    id: l.id,
+    date: l.date,
+    topic: l.topic,
+    topicLabel: l.topicLabel,
+    titleTr: l.titleTr,
+    score: l.score ?? 0,
+    total: l.exercises.length,
+  };
+}
+
+function localDayKey(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 export function LessonClient() {
   const m = useT();
@@ -23,8 +45,10 @@ export function LessonClient() {
   const [lesson, setLesson] = useState<LessonDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  // Ders bittikten sonra "başka bir ders" seçicisini göstermek için
+  const [loadingLessonId, setLoadingLessonId] = useState<number | null>(null);
+  // Ders seçiciyi gösterme (aktif dersten konu değiştirirken) ve tamamlanan dersi inceleme durumu
   const [choosing, setChoosing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const tts = useSpeechSynthesis("af_heart");
   useStudyTimer("lesson");
 
@@ -47,6 +71,7 @@ export function LessonClient() {
       });
       setLesson(l);
       setChoosing(false);
+      setReviewing(false);
       window.scrollTo({ top: 0 });
     } catch (e) {
       const msg = (e as Error).message;
@@ -56,7 +81,46 @@ export function LessonClient() {
     }
   }
 
+  async function openCompleted(id: number) {
+    setLoadingLessonId(id);
+    setError(null);
+    try {
+      const l = await api<LessonDTO>(`/api/lesson/${id}`);
+      setLesson(l);
+      setReviewing(true);
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoadingLessonId(null);
+    }
+  }
+
+  function handleLessonChange(updated: LessonDTO) {
+    setLesson((prev) =>
+      prev?.id === updated.id ? { ...updated, answers: { ...prev.answers, ...updated.answers } } : updated,
+    );
+    if (updated.score !== null) {
+      setState((prev) => {
+        if (!prev) return prev;
+        const summary = toCompletedSummary(updated);
+        const rest = (prev.completedLessons ?? []).filter((c) => c.id !== updated.id);
+        return { ...prev, completedLessons: [summary, ...rest] };
+      });
+    }
+  }
+
+  function backToLessonHome() {
+    setLesson(null);
+    setReviewing(false);
+    setChoosing(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  const isCompletedView = Boolean(lesson && (reviewing || lesson.score !== null));
   const showChooser = state && (!lesson || choosing);
+  const completedLessons = state?.completedLessons ?? [];
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
@@ -65,16 +129,24 @@ export function LessonClient() {
         {lesson && !choosing && (
           <div className="flex flex-wrap items-center gap-2">
             <Progress lesson={lesson} />
-            <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
-              {m.lesson.changeTopic}
-            </Button>
-            <Link
-              href="/"
-              title={m.lesson.exitHint}
-              className={buttonVariants({ variant: "ghost", size: "xs" })}
-            >
-              {m.lesson.exit}
-            </Link>
+            {isCompletedView ? (
+              <Button variant="outline" size="xs" onClick={backToLessonHome}>
+                {m.lesson.backToLessons}
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
+                  {m.lesson.changeTopic}
+                </Button>
+                <Link
+                  href="/"
+                  title={m.lesson.exitHint}
+                  className={buttonVariants({ variant: "ghost", size: "xs" })}
+                >
+                  {m.lesson.exit}
+                </Link>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -89,24 +161,33 @@ export function LessonClient() {
 
       {lesson && !choosing && (
         <LessonView
+          key={lesson.id}
           lesson={lesson}
           tts={tts}
           // Aynı anda gönderilen cevapların yanıtları birbirini silmesin
-          onChange={(l) =>
-            setLesson((prev) => (prev?.id === l.id ? { ...l, answers: { ...prev.answers, ...l.answers } } : l))
-          }
+          onChange={handleLessonChange}
           onError={setError}
-          onAnother={() => setChoosing(true)}
+          onAnother={backToLessonHome}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={lesson ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={lesson && lesson.score === null ? () => setChoosing(false) : undefined}
+          />
+          {completedLessons.length > 0 && (
+            <CompletedLessonsList
+              lessons={completedLessons}
+              loadingId={loadingLessonId}
+              disabled={creating}
+              onSelect={openCompleted}
+            />
+          )}
+        </>
       )}
     </main>
   );
@@ -195,6 +276,87 @@ function TopicChooser({
   );
 }
 
+function CompletedLessonsList({
+  lessons,
+  loadingId,
+  disabled,
+  onSelect,
+}: {
+  lessons: CompletedLessonDTO[];
+  loadingId: number | null;
+  disabled: boolean;
+  onSelect: (id: number) => void;
+}) {
+  const t = useT().lesson;
+  const locale = useLocale();
+  const todayKey = localDayKey(0);
+  const yesterdayKey = localDayKey(-1);
+
+  function formatDate(dateKey: string) {
+    if (dateKey === todayKey) return t.today;
+    if (dateKey === yesterdayKey) return t.yesterday;
+    const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return dateKey;
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return d.toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" });
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-base font-semibold">{t.completedLessons}</h2>
+        <span className="text-muted-foreground text-xs">{lessons.length}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {lessons.map((item) => {
+          const isLoading = loadingId === item.id;
+          const pct = item.total > 0 ? item.score / item.total : 0;
+          const scoreTone =
+            pct >= 0.7
+              ? "bg-green-500/15 text-green-700 dark:text-green-300"
+              : pct >= 0.5
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                : "bg-muted text-muted-foreground";
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={disabled || loadingId !== null}
+              onClick={() => onSelect(item.id)}
+              className="bg-card ring-foreground/10 hover:bg-accent/50 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left ring-1 transition-colors disabled:opacity-60"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <CheckCircle2 className="size-5 shrink-0 text-green-500" aria-hidden />
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{item.titleTr}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {item.topicLabel} · {formatDate(item.date)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums", scoreTone)}>
+                  {item.score}/{item.total}
+                </span>
+                <span className="text-muted-foreground inline-flex items-center gap-0.5 text-xs font-medium">
+                  {isLoading ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">{t.reviewLesson}</span>
+                      <ChevronRight className="size-4" aria-hidden />
+                    </>
+                  )}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function LessonView({
   lesson,
   tts,
@@ -209,32 +371,67 @@ function LessonView({
   onAnother: () => void;
 }) {
   const t = useT().lesson;
+  // Henüz soru çözülmemişse konu açıklaması açık başlasın; devam edilen veya biten derste kapalı açılsın.
+  const [topicOpen, setTopicOpen] = useState(
+    () => Object.keys(lesson.answers).length === 0 && lesson.score === null,
+  );
+
   return (
     <>
-      <Card>
-        <CardHeader className="gap-2">
-          <Badge variant="secondary" className="w-fit">
-            {lesson.topicLabel}
-          </Badge>
-          <CardTitle className="text-xl">{lesson.titleTr}</CardTitle>
+      <Card className="gap-0 py-0">
+        <CardHeader className="p-0">
+          <button
+            type="button"
+            onClick={() => setTopicOpen((o) => !o)}
+            aria-expanded={topicOpen}
+            className="hover:bg-accent/40 flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors"
+          >
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Badge variant="secondary" className="w-fit">
+                {lesson.topicLabel}
+              </Badge>
+              <CardTitle className="text-xl">{lesson.titleTr}</CardTitle>
+              {!topicOpen && (
+                <span className="text-muted-foreground text-xs">
+                  {t.examplesCount(lesson.examples.length)} · {t.showTopic}
+                </span>
+              )}
+            </div>
+            <span
+              className="bg-muted/70 text-muted-foreground inline-flex size-8 shrink-0 items-center justify-center rounded-full"
+              aria-hidden
+            >
+              {topicOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+            </span>
+          </button>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Explanation text={lesson.explanationTr} />
-          <div className="flex flex-col gap-2">
-            <h2 className="font-medium">{t.examples}</h2>
-            <ul className="flex flex-col gap-2">
-              {lesson.examples.map((ex, i) => (
-                <li key={i} className="bg-muted/50 rounded-md px-3 py-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <span data-speak>{ex.en}</span>
-                    <SpeakIcon text={ex.en} tts={tts} />
-                  </div>
-                  <div className="text-muted-foreground text-sm">{ex.tr}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </CardContent>
+        {topicOpen && (
+          <CardContent className="flex flex-col gap-4 px-5 pt-1 pb-5">
+            <Explanation text={lesson.explanationTr} />
+            <div className="flex flex-col gap-2">
+              <h2 className="font-medium">{t.examples}</h2>
+              <ul className="flex flex-col gap-2">
+                {lesson.examples.map((ex, i) => (
+                  <li key={i} className="bg-muted/50 rounded-md px-3 py-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span data-speak>{ex.en}</span>
+                      <SpeakIcon text={ex.en} tts={tts} />
+                    </div>
+                    <div className="text-muted-foreground text-sm">{ex.tr}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTopicOpen(false)}
+              className="text-muted-foreground hover:text-foreground border-border/60 flex items-center justify-center gap-1.5 border-t pt-3 text-xs font-medium transition-colors"
+            >
+              <ChevronUp className="size-3.5" aria-hidden />
+              <span>{t.hideTopic}</span>
+            </button>
+          </CardContent>
+        )}
       </Card>
 
       <h2 className="mt-2 text-lg font-semibold">{t.exercises}</h2>
