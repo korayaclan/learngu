@@ -100,8 +100,8 @@ function AppShell() {
 
     const applyState = (open: boolean) => {
       document.documentElement.classList.toggle("keyboard-open", open);
-      if (wasOpen && !open) {
-        // Klavye kapandığında Android WebView'ın sayfayı yukarıda bırakmasını önle
+      if (wasOpen && !open && document.querySelector(".mobile-speak-root > main > header")) {
+        // Yalnızca Konuşma sohbet ekranında klavye kapandığında sayfayı sıfırla (Ders/Okuma sayfaları yukarı zıplamasın)
         requestAnimationFrame(() => window.scrollTo(0, 0));
       }
       wasOpen = open;

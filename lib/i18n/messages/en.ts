@@ -354,6 +354,7 @@ export const en = {
     changeTopic: "Change topic",
     exit: "Exit",
     exitHint: "Your progress is saved automatically — you can resume right where you left off.",
+    dontKnowSkip: "Don't know / Show answer",
   },
   read: {
     title: "Listening + reading",

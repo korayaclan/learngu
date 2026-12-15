@@ -327,10 +327,33 @@ function ExerciseCard({
   const valueRef = useRef<HTMLInputElement>(null);
   const keys = useTargetInput();
   const [busy, setBusy] = useState(false);
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
+
+  // Boşluk cümlenin başındaysa büyük harfle başlayabilir; ortasındaysa küçük harfle yazılsın.
+  const blankMatch = exercise.kind === "fill_blank" ? exercise.prompt.match(/_{2,}/) : null;
+  const beforeBlank = blankMatch ? exercise.prompt.slice(0, blankMatch.index).trim() : "";
+  const startsSentence =
+    exercise.kind === "translate" || beforeBlank === "" || /[.!?]$/.test(beforeBlank);
+
+  function handleTextChange(raw: string) {
+    let next = keys.transform(raw);
+    if (
+      exercise.kind === "fill_blank" &&
+      !startsSentence &&
+      value === "" &&
+      next.length === 1 &&
+      next !== next.toLowerCase()
+    ) {
+      // Android/Samsung klavyeleri autoCapitalize="none" olsa da ilk harfi zorla büyütebiliyor
+      next = next.toLowerCase();
+    }
+    setValue(next);
+  }
 
   async function submit(answer: string) {
     if (busy || result) return;
     setBusy(true);
+    setPendingAnswer(answer);
     onError(null);
     try {
       onChange(
@@ -343,6 +366,7 @@ function ExerciseCard({
       onError((e as Error).message);
     } finally {
       setBusy(false);
+      setPendingAnswer(null);
     }
   }
 
@@ -372,7 +396,14 @@ function ExerciseCard({
           <span>
             {index + 1}. {L(t.kinds[exercise.kind])}
           </span>
-          {result && <span className="text-base">{result.correct ? "✅" : "❌"}</span>}
+          {result ? (
+            <span className="text-base">{result.correct ? "✅" : "❌"}</span>
+          ) : busy ? (
+            <span className="text-primary inline-flex items-center gap-1 font-medium">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              {t.checking}
+            </span>
+          ) : null}
         </div>
 
         <Prompt text={exercise.prompt} />
@@ -382,6 +413,7 @@ function ExerciseCard({
             {exercise.options.map((o) => {
               const picked = result?.given === o;
               const right = result && o === result.answer;
+              const checkingThis = busy && pendingAnswer === o;
               return (
                 <button
                   key={o}
@@ -389,13 +421,15 @@ function ExerciseCard({
                   disabled={busy || Boolean(result)}
                   onClick={() => submit(o)}
                   className={cn(
-                    "rounded-lg border-2 px-3 py-2 text-left transition-colors",
-                    !result && "hover:bg-muted",
+                    "flex items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 text-left transition-colors",
+                    !result && !checkingThis && "hover:bg-muted",
+                    checkingThis && "border-primary bg-primary/10",
                     right && "border-green-400 bg-green-50 dark:bg-green-950",
                     picked && !result?.correct && "border-red-400 bg-red-50 dark:bg-red-950",
                   )}
                 >
-                  {o}
+                  <span>{o}</span>
+                  {checkingThis && <Loader2 className="text-primary size-3.5 shrink-0 animate-spin" aria-hidden />}
                 </button>
               );
             })}
@@ -417,22 +451,38 @@ function ExerciseCard({
               <Input
                 ref={valueRef}
                 value={value}
-                onChange={(e) => setValue(keys.transform(e.target.value))}
+                onChange={(e) => handleTextChange(e.target.value)}
                 placeholder={exercise.kind === "translate" ? L(t.typeSentence) : t.typeGap}
                 disabled={busy}
                 autoComplete="off"
-                autoCapitalize="off"
+                autoCorrect={exercise.kind === "fill_blank" ? "off" : undefined}
+                autoCapitalize={startsSentence ? "sentences" : "none"}
                 spellCheck={false}
               />
               <Button type="submit" disabled={busy || !value.trim()}>
-                {busy ? "…" : t.check}
+                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : t.check}
               </Button>
             </div>
-            <TargetKeys inputRef={valueRef} input={keys} compact />
+            <div className="flex items-center justify-between gap-2">
+              <TargetKeys inputRef={valueRef} input={keys} compact />
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => submit("")}
+                className="text-muted-foreground hover:text-foreground ml-auto text-xs underline underline-offset-2 disabled:opacity-50"
+              >
+                {t.dontKnowSkip}
+              </button>
+            </div>
           </form>
         )}
 
-        {busy && <p className="text-muted-foreground text-xs">{t.checking}</p>}
+        {busy && (
+          <div className="bg-primary/10 text-primary flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium">
+            <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+            <span>{t.checking}</span>
+          </div>
+        )}
 
         {result && (
           <div className="bg-muted/50 flex flex-col gap-1 rounded-md px-3 py-2 text-sm">

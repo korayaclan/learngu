@@ -337,6 +337,7 @@ export const tr: Messages = {
     changeTopic: "Konu değiştir",
     exit: "Çık",
     exitHint: "İlerlemen otomatik kaydedildi; tekrar girince kaldığın yerden devam edersin.",
+    dontKnowSkip: "Bilmiyorum / Cevabı göster",
   },
   read: {
     title: "Dinleme + okuma",
