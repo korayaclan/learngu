@@ -15,6 +15,9 @@ on:
       - "mobile/**"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     name: Build Android APK
@@ -74,3 +77,19 @@ jobs:
           name: learngu-android-debug-apk
           path: Learngu-*-android-debug.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./mobile/package.json').version")
+          TAG="v${VERSION}-android.1"
+          APK="Learngu-${VERSION}-android-debug.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Learngu v${VERSION} Android (APK)" \
+              --notes "Learngu'nun PC veya sunucu gerektirmeyen bağımsız Android APK sürümü (GNU AGPL-3.0)."
+          fi
