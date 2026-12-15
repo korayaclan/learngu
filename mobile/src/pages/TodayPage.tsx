@@ -8,7 +8,6 @@ import { useLocale, useT } from "@/components/i18n-provider";
 import { Logo } from "@/components/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getProvider } from "@/lib/ai";
 import { getToday, type TodayBlock } from "@/lib/dashboard";
 import { INTL_LOCALE, type Messages } from "@/lib/i18n";
 import { getActiveProfile, type Profile } from "@/lib/profile";
@@ -86,35 +85,35 @@ export function TodayPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-4 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <Logo markClassName="size-7" />
-            </div>
-            <p className="text-muted-foreground text-sm capitalize">{date}</p>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <Logo markClassName="size-8" textClassName="text-2xl" />
+            <p className="text-muted-foreground text-sm font-medium capitalize">{date}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-3xl font-extrabold">
               {greeting}
               {profile.name ? ` ${profile.name}` : ""} 👋
             </h1>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span
-              title={m.today.longestStreak(t.streak.longest)}
-              className="bg-coral/15 text-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold"
-            >
-              🔥 {m.today.streakDays(t.streak.current)}
-            </span>
-            <Link
-              href="/progress"
-              className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
-            >
-              {t.level}
-              {t.nextLevel && (
-                <span className="text-muted-foreground font-medium">
-                  → {t.nextLevel} {m.common.percent(t.levelProgress)}
-                </span>
-              )}
-            </Link>
+            <div className="flex items-center gap-2 text-sm">
+              <span
+                title={m.today.longestStreak(t.streak.longest)}
+                className="bg-coral/15 text-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold"
+              >
+                🔥 {m.today.streakDays(t.streak.current)}
+              </span>
+              <Link
+                href="/progress"
+                className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
+              >
+                {t.level}
+                {t.nextLevel && (
+                  <span className="text-muted-foreground font-medium">
+                    → {t.nextLevel} {m.common.percent(t.levelProgress)}
+                  </span>
+                )}
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -203,26 +202,6 @@ export function TodayPage() {
           </li>
         ))}
       </ol>
-
-      <p className="text-muted-foreground text-center text-xs">
-        <Link href="/setup" className="underline">
-          {needsSetup()
-            ? locale === "tr"
-              ? "API Ayarları (bağlı değil)"
-              : "API Settings (not connected)"
-            : getProvider() === "anthropic"
-              ? m.today.aiClaude
-              : m.today.aiApi}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/placement" className="underline">
-          {m.today.placementTest}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/setup?section=about" className="underline">
-          {locale === "tr" ? "Açık Kaynak (AGPL-3.0)" : "Open Source (AGPL-3.0)"}
-        </Link>
-      </p>
     </main>
   );
 }

@@ -25,11 +25,19 @@ export function LogoMark({ className, title }: { className?: string; title?: str
 }
 
 /** İşaret + "learngu" yazısı ("gu" vurgulu). */
-export function Logo({ className, markClassName }: { className?: string; markClassName?: string }) {
+export function Logo({
+  className,
+  markClassName,
+  textClassName,
+}: {
+  className?: string;
+  markClassName?: string;
+  textClassName?: string;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark className={markClassName} />
-      <span className="font-heading text-xl leading-none font-extrabold tracking-tight">
+      <span className={cn("font-heading text-xl leading-none font-extrabold tracking-tight", textClassName)}>
         learn<span className="text-primary">gu</span>
       </span>
     </span>
