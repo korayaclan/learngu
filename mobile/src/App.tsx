@@ -14,6 +14,7 @@ import { getNativeLanguage } from "@/lib/i18n/server";
 import { getActiveProfile } from "@/lib/profile";
 import { SCENARIOS } from "@/lib/scenarios";
 import { BackgroundTaskBar } from "./components/BackgroundTaskBar";
+import { SplashIntro } from "./components/SplashIntro";
 import { TopSettingsBar } from "./components/TopSettingsBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { initTheme } from "./engine/theme";
@@ -233,6 +234,7 @@ function AppShell() {
   return (
     <I18nProvider locale={uiLocale(localeState.native)} native={localeState.native} target={localeState.target}>
       <ErrorBoundary>
+        <SplashIntro />
         <TopSettingsBar />
         <UpdateBanner />
         <BackgroundTaskBar />

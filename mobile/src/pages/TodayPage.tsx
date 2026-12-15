@@ -14,11 +14,76 @@ import { getActiveProfile, type Profile } from "@/lib/profile";
 import { needsSetup } from "@/lib/settings";
 import { getTargetLanguage } from "@/lib/target-languages";
 import { cn } from "@/lib/utils";
+import { isSplashIntroDone } from "../components/SplashIntro";
 import { useMobileRouter } from "../router";
 
 const ISSUES_URL = "https://github.com/berke-turk/learngu/issues";
 
 type TodayData = Awaited<ReturnType<typeof getToday>>;
+
+let homeCeBadgePlayed = false;
+
+/**
+ * Uygulama ilk açıldığında ana ekrandaki logonun yanında birkaç saniyeliğine
+ * "Community Edition" → "CE" şeklinde küçülüp kaybolan minimalist rozet.
+ */
+function EphemeralCeBadge() {
+  const [stage, setStage] = useState<"wait" | "long" | "short" | "hide" | "gone">(() =>
+    homeCeBadgePlayed ? "gone" : isSplashIntroDone() ? "long" : "wait",
+  );
+
+  useEffect(() => {
+    if (stage === "gone") return;
+    let timers: number[] = [];
+
+    const startSequence = () => {
+      homeCeBadgePlayed = true;
+      setStage("long");
+      timers = [
+        window.setTimeout(() => setStage("short"), 1550),
+        window.setTimeout(() => setStage("hide"), 2950),
+        window.setTimeout(() => setStage("gone"), 3350),
+      ];
+    };
+
+    if (isSplashIntroDone()) {
+      startSequence();
+    } else {
+      const onDone = () => startSequence();
+      window.addEventListener("learngu:splash-done", onDone, { once: true });
+      return () => {
+        window.removeEventListener("learngu:splash-done", onDone);
+        for (const id of timers) window.clearTimeout(id);
+      };
+    }
+
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (stage === "gone" || stage === "wait") return null;
+
+  const isLong = stage === "long";
+  const isHidden = stage === "hide";
+
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "bg-primary/12 text-primary ring-primary/25 inline-flex items-center overflow-hidden rounded-full text-[10px] leading-none font-bold tracking-wide whitespace-nowrap ring-1 transition-all duration-380 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        isHidden
+          ? "max-w-0 scale-90 px-0 py-1 opacity-0 ring-0"
+          : isLong
+            ? "max-w-36 scale-100 px-2 py-1 opacity-100"
+            : "max-w-9 scale-100 px-1.5 py-1 opacity-100",
+      )}
+    >
+      {isLong ? "Community Edition" : "CE"}
+    </span>
+  );
+}
 
 function languageName(code: string, locale: keyof typeof INTL_LOCALE) {
   try {
@@ -86,9 +151,12 @@ export function TodayPage() {
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-4 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <Logo markClassName="size-8" textClassName="text-2xl" />
-            <p className="text-muted-foreground text-sm font-medium capitalize">{date}</p>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Logo markClassName="size-8" textClassName="text-2xl" className="shrink-0" />
+              <EphemeralCeBadge />
+            </div>
+            <p className="text-muted-foreground shrink-0 text-sm font-medium whitespace-nowrap capitalize">{date}</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-3xl font-extrabold">
