@@ -101,6 +101,21 @@ type OpenAIChatResponse = {
   error?: { message?: string };
 };
 
+function extractApiErrorMessage(data: unknown, fallbackText: string, status: number): string {
+  if (Array.isArray(data) && data.length > 0) {
+    const first = data[0] as { error?: { message?: string } };
+    if (first?.error?.message) return first.error.message;
+  }
+  if (data && typeof data === "object" && "error" in data) {
+    const err = (data as { error?: { message?: string } | string }).error;
+    if (typeof err === "string" && err) return err;
+    if (err && typeof err === "object" && err.message) return err.message;
+  }
+  return fallbackText.slice(0, 200) || `HTTP ${status}`;
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function callOpenAICompat<S extends z.ZodType>(opts: {
   system?: string;
   history: ChatTurn[];
@@ -118,6 +133,7 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
 
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>;
   const official = cfg.baseUrl.includes("api.openai.com");
+  const isGemini = cfg.baseUrl.includes("generativelanguage.googleapis.com");
   const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = {};
   if (cfg.key) headers.Authorization = `Bearer ${cfg.key}`;
@@ -126,13 +142,13 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
     headers["X-Title"] = "Learngu Android";
   }
 
-  const run = async (mode: "schema" | "json" | "plain") => {
+  const run = async (mode: "schema" | "json" | "plain", modelName: string) => {
     const system =
       mode === "schema"
         ? opts.system
         : `${opts.system ?? ""}\n\nRespond ONLY with ONE valid JSON object (no markdown fences, no commentary) matching this JSON schema exactly:\n${JSON.stringify(jsonSchema)}`;
     const body: Record<string, unknown> = {
-      model: cfg.model,
+      model: modelName,
       messages: [
         ...(system ? [{ role: "system", content: system }] : []),
         ...opts.history,
@@ -153,17 +169,29 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
     return postJson(url, headers, body);
   };
 
-  let res = await run("schema");
-  if (res.status === 400 || res.status === 422) {
-    res = await run("json");
-  }
-  if (res.status === 400 || res.status === 422) {
-    res = await run("plain");
+  const runWithModes = async (modelName: string) => {
+    let res = await run("schema", modelName);
+    if (res.status === 400 || res.status === 422) {
+      res = await run("json", modelName);
+    }
+    if (res.status === 400 || res.status === 422) {
+      res = await run("plain", modelName);
+    }
+    return res;
+  };
+
+  let res = await runWithModes(cfg.model);
+  // Geçici yoğunluk (503/429): kısa bekleme sonrası tekrar dene; Gemini yoğunlukta otomatik flash-lite'a düşsün
+  if (res.status === 503 || res.status === 429) {
+    await wait(1500);
+    const fallbackModel =
+      isGemini && cfg.model !== "gemini-3.5-flash-lite" ? "gemini-3.5-flash-lite" : cfg.model;
+    res = await runWithModes(fallbackModel);
   }
 
   const body = (res.data ?? {}) as OpenAIChatResponse;
   if (!res.ok) {
-    const msg = body.error?.message ?? res.text.slice(0, 200) ?? `HTTP ${res.status}`;
+    const msg = extractApiErrorMessage(res.data, res.text, res.status);
     throw new AIError(
       `API hatası (${res.status}): ${msg}`,
       res.status === 401 || res.status === 403 ? "config" : "parse",

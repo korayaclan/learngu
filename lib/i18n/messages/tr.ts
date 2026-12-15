@@ -486,6 +486,7 @@ export const tr: Messages = {
     words: (n) => `${n} kelime`,
     finish: "Testi bitir",
     next: "Sonraki →",
+    skipSpeaking: "Konuşma testini atla",
     emptySpeaking: "Konuşma cevaplarını boş bırakırsan seviye yalnızca çoktan seçmeli kısma göre hesaplanır.",
     yourLevel: "Seviyen",
     mcResult: (c, t) => `Çoktan seçmeli: ${c}/${t} doğru`,

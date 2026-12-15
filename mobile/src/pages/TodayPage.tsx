@@ -105,7 +105,10 @@ export function TodayPage() {
               </Link>
             </div>
             <p className="text-muted-foreground text-sm capitalize">{date}</p>
-            <h1 className="text-3xl font-extrabold">{greeting} 👋</h1>
+            <h1 className="text-3xl font-extrabold">
+              {greeting}
+              {profile.name ? ` ${profile.name}` : ""} 👋
+            </h1>
           </div>
           <div className="flex items-center gap-2 text-sm">
             <span

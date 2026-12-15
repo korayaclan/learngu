@@ -503,6 +503,7 @@ export const en = {
     words: (n: number) => `${n} ${n === 1 ? "word" : "words"}`,
     finish: "Finish the test",
     next: "Next →",
+    skipSpeaking: "Skip speaking test",
     emptySpeaking: "If you leave the speaking answers empty, your level is based only on the multiple-choice part.",
     yourLevel: "Your level",
     mcResult: (c: number, t: number) => `Multiple choice: ${c}/${t} correct`,

@@ -109,7 +109,12 @@ export function PlacementClient() {
       {progress && step === "mc" && <MultipleChoice progress={progress} onChange={update} />}
 
       {progress && step === "speaking" && (
-        <Speaking progress={progress} onChange={update} onSubmit={() => submit(progress)} />
+        <Speaking
+          progress={progress}
+          onChange={update}
+          onSubmit={() => submit(progress)}
+          onSkipSpeaking={() => submit({ ...progress, speaking: {} })}
+        />
       )}
 
       {step === "submitting" && (
@@ -250,10 +255,12 @@ function Speaking({
   progress,
   onChange,
   onSubmit,
+  onSkipSpeaking,
 }: {
   progress: Progress;
   onChange: (p: Progress) => void;
   onSubmit: () => void;
+  onSkipSpeaking: () => void;
 }) {
   const t = useT().placement;
   const locale = useLocale();
@@ -286,9 +293,22 @@ function Speaking({
     else onChange({ ...progress, index: index + 1 });
   }
 
+  function skipSpeaking() {
+    stt.stop();
+    tts.stop();
+    onSkipSpeaking();
+  }
+
   return (
     <>
-      <ProgressBar value={index} total={total} label={t.speaking(index + 1, total)} />
+      <div className="flex items-end justify-between gap-2">
+        <div className="flex-1">
+          <ProgressBar value={index} total={total} label={t.speaking(index + 1, total)} />
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={skipSpeaking}>
+          {t.skipSpeaking}
+        </Button>
+      </div>
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
