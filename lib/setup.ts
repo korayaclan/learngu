@@ -91,23 +91,32 @@ export async function startModelDownload(id: ModelChoiceId) {
   if (r.state.status === "downloading" || r.state.status === "voice") return r.state;
 
   r.state = { status: "downloading", modelId: id, downloadedBytes: 0, totalBytes: choice.sizeGB * GB };
-  fs.mkdirSync(MODELS_DIR, { recursive: true });
 
-  const { createModelDownloader } = await import("node-llama-cpp");
-  const downloader = await createModelDownloader({
-    modelUri: choice.uri,
-    dirPath: MODELS_DIR,
-    deleteTempFileOnCancel: false, // yarıda kalırsa kaldığı yerden devam etsin
-    onProgress: ({ totalSize, downloadedSize, estimatedTimeLeft }) => {
-      if (r.state.status !== "downloading") return;
-      r.state = {
-        ...r.state,
-        downloadedBytes: downloadedSize,
-        totalBytes: totalSize || r.state.totalBytes,
-        etaSeconds: Number.isFinite(estimatedTimeLeft) ? Math.round(estimatedTimeLeft / 1000) : undefined,
-      };
-    },
-  });
+  // İndirme başlayamazsa (paket yüklenemedi, klasör yazılamadı, sunucuya ulaşılamadı) durumu hataya
+  // çevir: yoksa ekran sonsuza dek "indiriliyor"da kalır ve yeni deneme de engellenir.
+  let downloader: Awaited<ReturnType<typeof import("node-llama-cpp").createModelDownloader>>;
+  try {
+    fs.mkdirSync(MODELS_DIR, { recursive: true });
+    const { createModelDownloader } = await import("node-llama-cpp");
+    downloader = await createModelDownloader({
+      modelUri: choice.uri,
+      dirPath: MODELS_DIR,
+      deleteTempFileOnCancel: false, // yarıda kalırsa kaldığı yerden devam etsin
+      onProgress: ({ totalSize, downloadedSize, estimatedTimeLeft }) => {
+        if (r.state.status !== "downloading") return;
+        r.state = {
+          ...r.state,
+          downloadedBytes: downloadedSize,
+          totalBytes: totalSize || r.state.totalBytes,
+          etaSeconds: Number.isFinite(estimatedTimeLeft) ? Math.round(estimatedTimeLeft / 1000) : undefined,
+        };
+      },
+    });
+  } catch (err) {
+    console.error("[setup] indirme başlatılamadı:", err);
+    r.state = { ...r.state, status: "error", error: (err as Error).message };
+    return r.state;
+  }
   r.cancel = () => downloader.cancel();
 
   void (async () => {

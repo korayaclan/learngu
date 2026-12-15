@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><b>⬇️ Windows için indir</b></a> ·
+  <a href="#-macte-kullanım">🍎 Mac</a> ·
   <a href="#-özellik-turu">Özellik turu</a> ·
   <a href="#-nasıl-kullanılır">Nasıl kullanılır</a> ·
   <a href="docs/Learngu-Kullanim-Kilavuzu.pdf">Kullanım kılavuzu (PDF)</a>
@@ -110,11 +111,70 @@ Beta, yeni eklendi ve İngilizce kadar test edilmedi demek: yerel model bu dille
 
 📘 Her ekranın anlatıldığı tam kılavuz: [Türkçe (PDF)](docs/Learngu-Kullanim-Kilavuzu.pdf) · [English (PDF)](docs/Learngu-User-Guide.pdf)
 
+## 🍎 Mac'te kullanım
+
+Mac için henüz kurulum dosyası yok, ama Learngu Mac'te kaynak koddan çalışıyor ve kurulumu yaklaşık 15 dakika sürüyor. Apple işlemcili (M1, M2, M3, M4…) bir Mac'te yerel model Mac'in ekran kartını (Metal) kullanır ve iyi çalışır. Learngu henüz bir Mac'te denenmedi: bir sorun çıkarsa lütfen [GitHub'da bildir](../../issues).
+
+**Gerekenler:**
+- Apple işlemcili bir Mac. 16 GB bellek önerilir; 8 GB'ta daha hafif olan 4B modelini seç.
+- yaklaşık 10 GB boş disk.
+- ilk kurulum için internet. Sonrasında internetsiz çalışır.
+
+Intel işlemcili Mac'lerde de çalışır ama yerel model yavaş kalır; orada Bugün ekranının altındaki **Yapay zekâ** bağlantısından ChatGPT ya da Gemini API'si bağla.
+
+**1. Node.js'i kur.** [nodejs.org](https://nodejs.org) adresinden **Node.js 24**'ün macOS kurulum dosyasını (`.pkg`) indir ve kur.
+
+**2. Terminal'i aç.** `Cmd + Boşluk`'a bas, `Terminal` yaz ve Enter'a bas.
+
+**3. Learngu'yu indir ve kur.** Bu satırları Terminal'e tek tek yapıştır, her birinden sonra Enter'a bas:
+
+```bash
+git clone https://github.com/berke-turk/learngu.git
+cd learngu
+npm install
+cp .env.example .env.local
+npx prisma migrate deploy
+npm run app
+```
+
+- İlk satırda Mac **komut satırı geliştirici araçlarını** kurmak isterse **Yükle**'ye bas, bitmesini bekle ve satırı tekrar çalıştır.
+- `npm install` ve `npm run app` ilk seferde birkaç dakika sürer. Terminal'de **Ready** yazınca hazır.
+
+**4. Aç.** Chrome ya da Safari'de **http://127.0.0.1:3000** adresine git. Ana dilini seç ve modelin inmesine izin ver; gerisi [Nasıl kullanılır](#-nasıl-kullanılır) bölümündeki gibi.
+
+Çalışırken Terminal penceresini açık bırak. Learngu'yu kapatmak için Terminal'de `Ctrl + C`'ye bas.
+
+**Sonraki açılışlarda** Terminal'i aç ve şunu çalıştır:
+
+```bash
+cd learngu
+npm start
+```
+
+**Yeni sürüme güncelleme:**
+
+```bash
+cd learngu
+git pull
+npm install
+npx prisma migrate deploy
+npm run app
+```
+
+Kelimelerin, ilerlemen, ayarların ve modellerin korunur. Hepsi `learngu` klasörünün içinde (`prisma/dev.db` ve `.learngu/`) durduğu için bu klasörü silme.
+
+**Bilmen gerekenler:**
+- **Burada sesli cevap verebilirsin.** Tarayıcıda konuşma koçuna mikrofonla cevap verebilirsin (en iyi Chrome'da çalışır). Sesini yazıya tarayıcının konuşma servisi çevirir: Chrome'da Google, Safari'de Apple. Geri kalan her şey Mac'inde kalır.
+- **Fransızca ve Rusça sesli okuma** Mac'in kendi seslerini kullanır, bunlar iyidir. Ses eksikse **Sistem Ayarları → Erişilebilirlik → Seslendirilen İçerik → Sistem sesi → Sesleri Yönet** bölümünden ekle.
+- `npm run desktop` Learngu'yu tarayıcı yerine kendi penceresinde açar, ama orada sesli cevap çalışmaz.
+- `npm install` bir derleme hatasıyla durursa Terminal'de `xcode-select --install` çalıştır ve tekrar dene.
+- Telefondan da kullanmak için: [TELEFON.md](TELEFON.md).
+
 ## Sistem gereksinimleri
 
 | | En az | Önerilen |
 |---|---|---|
-| İşletim sistemi | Windows 10/11 64 bit | |
+| İşletim sistemi | Windows 10/11 64 bit ya da macOS ([kaynak koddan](#-macte-kullanım)) | Apple işlemcili Mac |
 | RAM | 8 GB | 16 GB |
 | Ekran kartı | gerekmez (yavaş çalışır) | Vulkan destekli (NVIDIA, AMD, Intel), 8 GB bellek |
 | Disk | 5 GB | 10 GB |
@@ -129,7 +189,7 @@ Beta, yeni eklendi ve İngilizce kadar test edilmedi demek: yerel model bu dille
 ## Bilinen sınırlar
 
 - **Sesli konuşma (mikrofon) masaüstü uygulamasında henüz yok.** Tarayıcının konuşma tanıması Electron'da çalışmıyor; konuşma koçunda ve seviye testinde şimdilik yazarak cevap veriyorsun. Yerel Whisper ile çözüm planlandı: [docs/yol-haritasi/06-telaffuz.md](docs/yol-haritasi/06-telaffuz.md).
-- Şimdilik yalnızca Windows kurulum dosyası var. macOS ve Linux kaynak koddan çalışır; paketleme katkılarına açığız.
+- Şimdilik yalnızca Windows kurulum dosyası var. macOS ([kılavuz](#-macte-kullanım)) ve Linux kaynak koddan çalışır; paketleme katkılarına açığız.
 - Arayüz Türkçe ve İngilizce (ana dili Türkçe olmayanlar İngilizce arayüz görür); açıklamalar 17 dilde. Yeni bir arayüz dili eklemek kolay: bkz. [CONTRIBUTING.md](CONTRIBUTING.md).
 - Yerel modelin açıklama kalitesi dile göre değişir: Türkçe, İspanyolca, Almanca gibi yaygın dillerde iyi; daha az yaygın dillerde 8B model ya da Claude API önerilir.
 - Fransızca ve Rusça **beta**: yerel model bu dillerde İngilizceden daha çok hata yapar, seviye testi yok ve sesli okuma için cihazda Fransızca/Rusça ses gerekir.

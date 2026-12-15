@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><b>⬇️ Download for Windows</b></a> ·
+  <a href="#-using-it-on-a-mac">🍎 Mac</a> ·
   <a href="#-take-a-tour">Tour</a> ·
   <a href="#-how-to-use-it">How to use it</a> ·
   <a href="docs/Learngu-User-Guide.pdf">User guide (PDF)</a>
@@ -110,11 +111,70 @@ Beta means newly added and less tested than English: the local model makes more 
 
 📘 The full user guide with every screen explained: [English (PDF)](docs/Learngu-User-Guide.pdf) · [Türkçe (PDF)](docs/Learngu-Kullanim-Kilavuzu.pdf)
 
+## 🍎 Using it on a Mac
+
+There is no Mac installer yet, but Learngu runs on a Mac from source, and setting it up takes about 15 minutes. On a Mac with an Apple chip (M1, M2, M3, M4…) the local model uses the Mac's graphics (Metal) and runs well. Learngu has not been tested on a Mac yet: if something goes wrong, please [open an issue](../../issues).
+
+**You need:**
+- a Mac with an Apple chip. 16 GB of memory is recommended; with 8 GB, pick the lighter 4B model.
+- about 10 GB of free disk space.
+- an internet connection for the first setup. After that it works offline.
+
+Intel Macs work too, but the local model is slow on them; connect a ChatGPT or Gemini API there instead, from the **AI** link at the bottom of the Today screen.
+
+**1. Install Node.js.** Download the macOS installer (`.pkg`) for **Node.js 24** from [nodejs.org](https://nodejs.org) and install it.
+
+**2. Open Terminal.** Press `Cmd + Space`, type `Terminal` and press Enter.
+
+**3. Download and set up Learngu.** Paste these lines into Terminal one at a time and press Enter after each:
+
+```bash
+git clone https://github.com/berke-turk/learngu.git
+cd learngu
+npm install
+cp .env.example .env.local
+npx prisma migrate deploy
+npm run app
+```
+
+- If the Mac asks to install the **command line developer tools** at the first line, click **Install**, wait for it to finish, then run the line again.
+- `npm install` and `npm run app` take a few minutes the first time. When Terminal shows **Ready**, it's done.
+
+**4. Open it.** Go to **http://127.0.0.1:3000** in Chrome or Safari. Pick your native language and let the app download the model, as described in [How to use it](#-how-to-use-it).
+
+Keep the Terminal window open while you study. To close Learngu, press `Ctrl + C` in Terminal.
+
+**Next time,** open Terminal and run:
+
+```bash
+cd learngu
+npm start
+```
+
+**Updating to a new version:**
+
+```bash
+cd learngu
+git pull
+npm install
+npx prisma migrate deploy
+npm run app
+```
+
+Your words, progress, settings and models are kept. They live inside the `learngu` folder (`prisma/dev.db` and `.learngu/`), so don't delete that folder.
+
+**Good to know:**
+- **Voice input works here.** In the browser you can answer the conversation coach out loud (Chrome works best). The browser's speech service turns your voice into text: Google in Chrome, Apple in Safari. Everything else stays on your Mac.
+- **Reading aloud in French and Russian** uses the Mac's own voices, which are good. If a voice is missing, add it in **System Settings → Accessibility → Spoken Content → System voice → Manage Voices**.
+- `npm run desktop` opens Learngu in its own window instead of the browser, but voice input does not work there.
+- If `npm install` fails with a build error, run `xcode-select --install` in Terminal and try again.
+- To use it from your phone too, see [TELEFON.md](TELEFON.md) (in Turkish).
+
 ## System requirements
 
 | | Minimum | Recommended |
 |---|---|---|
-| Operating system | Windows 10/11 64-bit | |
+| Operating system | Windows 10/11 64-bit, or macOS ([from source](#-using-it-on-a-mac)) | Mac with an Apple chip |
 | RAM | 8 GB | 16 GB |
 | Graphics card | not required (runs slowly) | Vulkan support (NVIDIA, AMD, Intel), 8 GB memory |
 | Disk | 5 GB | 10 GB |
@@ -129,7 +189,7 @@ Beta means newly added and less tested than English: the local model makes more 
 ## Known limitations
 
 - **Voice input (microphone) is not in the desktop app yet.** The browser's speech recognition does not work in Electron, so in the conversation coach and the placement test you answer by typing for now. A local Whisper solution is planned: [docs/yol-haritasi/06-telaffuz.md](docs/yol-haritasi/06-telaffuz.md) (in Turkish).
-- There is only a Windows installer for now. macOS and Linux run from source; packaging contributions are welcome.
+- There is only a Windows installer for now. macOS ([guide](#-using-it-on-a-mac)) and Linux run from source; packaging contributions are welcome.
 - The interface is in English and Turkish (Turkish speakers get the Turkish UI, everyone else English); explanations are in 17 languages. Adding a new UI language is easy: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - The quality of the local model's explanations depends on the language: good in widely spoken languages such as Turkish, Spanish or German; for less common languages the 8B model or the Claude API is recommended.
 - French and Russian are in **beta**: the local model makes more mistakes in them than in English, there is no placement test, and reading aloud needs a French/Russian voice on your device.

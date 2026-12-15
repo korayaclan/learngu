@@ -65,11 +65,14 @@ try {
 } catch (err) {
   npmTree = err.stdout ?? "{}";
 }
+// npm ls bir paketin alt ağacını yalnızca bir yerde açar, diğer yerlerde alt ağacı boş bırakır.
+// O yüzden listedeki bir pakete tekrar rastlayınca da içine in: yoksa ilk rastlanan boş kopya
+// (ör. ipull > stdout-update) paketin bağımlılıklarını (ansi-escapes) dışarıda bırakır.
 const list = [];
 (function walk(node) {
   for (const [name, dep] of Object.entries(node.dependencies ?? {})) {
-    if (DEV_ONLY.has(name) || !dep.path || list.includes(dep.path)) continue;
-    list.push(dep.path);
+    if (DEV_ONLY.has(name) || !dep.path) continue;
+    if (!list.includes(dep.path)) list.push(dep.path);
     walk(dep);
   }
 })(JSON.parse(npmTree));
@@ -84,6 +87,35 @@ for (const abs of packages) {
   });
 }
 console.log(`${packages.length} paket kopyalandı`);
+
+// Denetim: kopyalanan her paketin bağımlılıkları (geliştirmede kurulu olan isteğe bağlılar dahil)
+// paketin içinde de bulunmalı. Eksik varsa kurulum dosyası üretme: kullanıcıda
+// "Cannot find package" hatası olarak çıkar.
+const missing = [];
+for (const abs of packages) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(abs, "package.json"), "utf8"));
+  const deps = { ...pkg.dependencies, ...pkg.optionalDependencies };
+  for (const name of Object.keys(deps)) {
+    if (DEV_ONLY.has(name) || name.startsWith("@types/") || name.endsWith("-types")) continue; // yalnızca tip dosyaları
+    // Node'un çözümlemesi gibi: paketin klasöründen yukarı doğru node_modules/<ad> ara
+    const find = (base) => {
+      for (let dir = base; ; dir = path.dirname(dir)) {
+        const candidate = path.join(dir, "node_modules", name, "package.json");
+        if (fs.existsSync(candidate)) return candidate;
+        if (path.dirname(dir) === dir) return null;
+      }
+    };
+    const source = find(abs);
+    if (!source || !source.startsWith(root + path.sep)) continue; // geliştirmede de yok (isteğe bağlı)
+    if (!find(path.join(server, path.relative(root, abs)))?.startsWith(server + path.sep)) {
+      missing.push(`${path.relative(root, abs)} → ${name}`);
+    }
+  }
+}
+if (missing.length) {
+  console.error(`Eksik çalışma zamanı paketleri (${missing.length}):\n  ${missing.join("\n  ")}`);
+  process.exit(1);
+}
 
 // 3) Gereksiz platform dosyalarını at (kurulum dosyası küçülsün)
 const drop = [
