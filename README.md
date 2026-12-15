@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/android/hero.png" alt="Learngu CE Android Community Edition showcase" width="840" />
+  <img src="docs/images/android/en-hero.png" alt="Learngu CE Android Community Edition showcase" width="840" />
 </p>
 
 > [!NOTE]
@@ -38,13 +38,13 @@ Every day **Learngu CE** builds a personal study plan right on your Android phon
 Open the app and continue right where you left off. Track your daily progress ring, study streak, and CEFR level path (`A1 → C1`) in either a crisp **Light** theme or an eye-friendly **Dark** theme (or follow your system theme).
 
 <p align="center">
-  <img src="docs/images/android/themes.png" alt="Learngu CE Light and Dark themes" width="840" />
+  <img src="docs/images/android/en-themes.png" alt="Learngu CE Light and Dark themes" width="840" />
 </p>
 
 ### 📱 4 Study Blocks Designed for Touch
 
 <p align="center">
-  <img src="docs/images/android/features.png" alt="Learngu CE Android screens: Daily plan, Lesson picker, Listening + Reading, Speaking coach" width="840" />
+  <img src="docs/images/android/en-features.png" alt="Learngu CE Android screens: Daily plan, Lesson picker, Listening + Reading, Speaking coach" width="840" />
 </p>
 
 - **🃏 3D FSRS Word Cards &amp; Typing Mode:** Tap to 3D-flip cards, swipe left (**Again**) or right (**Good**) powered by **FSRS spaced repetition**, or switch to **Type it** dictation mode. Manage all words in **My words** with search, filters, sorting, and instant practice queues.

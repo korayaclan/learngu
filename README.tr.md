@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/android/hero.png" alt="Learngu CE Android Topluluk Sürümü tanıtım görseli" width="840" />
+  <img src="docs/images/android/tr-hero.png" alt="Learngu CE Android Topluluk Sürümü tanıtım görseli" width="840" />
 </p>
 
 > [!NOTE]
@@ -38,13 +38,13 @@
 Uygulamayı açtığında günün hazır: ilerleme halkası, günlük seri ve CEFR seviye takibi (`A1 → C1`). Ferah **Açık tema**, göz yormayan **Koyu tema** veya **Sistem** seçeneği arasında tek dokunuşla geçiş yapabilirsin.
 
 <p align="center">
-  <img src="docs/images/android/themes.png" alt="Learngu CE Açık ve Koyu Tema ekranları" width="840" />
+  <img src="docs/images/android/tr-themes.png" alt="Learngu CE Açık ve Koyu Tema ekranları" width="840" />
 </p>
 
 ### 📱 Dokunmatik Deneyime Özel 4 Öğrenme Bloğu
 
 <p align="center">
-  <img src="docs/images/android/features.png" alt="Learngu CE Android ekranları: Günün Programı, Günlük Dersler, Dinleme + Okuma, Konuşma Koçu" width="840" />
+  <img src="docs/images/android/tr-features.png" alt="Learngu CE Android ekranları: Günün Programı, Günlük Dersler, Dinleme + Okuma, Konuşma Koçu" width="840" />
 </p>
 
 - **🃏 3D FSRS Kelime Kartları & Yazma Modu:** Dokunarak 3D çevir, **FSRS aralıklı tekrar** algoritmasıyla sola (**Tekrar**) veya sağa (**İyi**) kaydır; istersen **Yazarak çalış** dikte moduna geç. **Kelimelerim** ekranında tüm kartlarını ara, filtrele, sırala ve seçtiklerini hemen tekrara al.
