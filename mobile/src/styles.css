@@ -38,10 +38,12 @@ html {
   -webkit-tap-highlight-color: transparent;
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
 }
 
 body {
   overflow-x: clip;
+  overscroll-behavior-y: none;
   padding-top: env(safe-area-inset-top);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -52,7 +54,7 @@ html.keyboard-open nav[aria-label] {
   display: none !important;
 }
 
-html.keyboard-open body {
+html.keyboard-open #root {
   padding-bottom: 0 !important;
 }
 

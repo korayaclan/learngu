@@ -2,7 +2,7 @@ import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { z } from "zod";
 import { logCall, type AITask } from "@/lib/ai-log";
 import { CancelledTaskError, isAiTaskCancelled } from "./bg-tasks";
-import { aiProviderSetting, anthropicKeySetting, openAISettings, readSettings } from "./settings";
+import { aiProviderSetting, anthropicKeySetting, MOBILE_AI_PRESETS, openAISettings, readSettings } from "./settings";
 
 export type AIProvider = "local" | "anthropic" | "openai";
 
@@ -151,6 +151,75 @@ function extractApiErrorMessage(data: unknown, fallbackText: string, status: num
   return fallbackText.slice(0, 200) || `HTTP ${status}`;
 }
 
+function alternativeProvidersText(currentProvider: string): string {
+  const cur = currentProvider.toLowerCase();
+  const alts = ["Gemini", "Groq", "OpenRouter"].filter((name) => !cur.includes(name.toLowerCase()));
+  return alts.slice(0, 2).join(" veya ");
+}
+
+/**
+ * Teknik HTTP/İngilizce API hatalarını kullanıcının anlayacağı yalın Türkçe uyarılara çevirir;
+ * yoğunluk veya kota durumunda başka bir ücretsiz servise geçiş önerir.
+ */
+export function formatFriendlyApiError(
+  status: number,
+  rawMsg: string,
+  providerName: string,
+  modelName?: string,
+): string {
+  const low = rawMsg.toLowerCase();
+  const alts = alternativeProvidersText(providerName);
+
+  if (
+    status === 503 ||
+    status === 529 ||
+    /high demand|overloaded|unavailable|capacity|busy|temporarily/.test(low)
+  ) {
+    return `${providerName} şu an çok yoğun olduğu için yanıt veremedi. Birkaç saniye bekleyip tekrar deneyebilir veya üstteki API Ayarları'ndan ${alts} gibi başka bir ücretsiz servise geçebilirsin.`;
+  }
+
+  if (status === 429 || /rate.?limit|quota|too many requests|resource_exhausted/.test(low)) {
+    return `${providerName} kullanım sınırına (hız/kota limiti) ulaştın. Kısa bir süre bekleyip tekrar deneyebilir ya da API Ayarları'ndan ${alts} gibi başka bir sağlayıcıya geçebilirsin.`;
+  }
+
+  if (status === 401 || status === 403 || /invalid.*key|incorrect api key|unauthorized|authentication|permission/.test(low)) {
+    return `${providerName} API anahtarı geçersiz veya yetkisiz görünüyor. Üstteki API Ayarları'ndan anahtarını kontrol edip yeniden kaydedebilirsin.`;
+  }
+
+  if (status === 402 || /insufficient|billing|credit|balance|payment/.test(low)) {
+    return `${providerName} hesabında kullanılabilir kredi kalmamış görünüyor. API Ayarları'ndan ücretsiz katman sunan ${alts} servislerinden birine geçebilirsin.`;
+  }
+
+  if (status === 404 || /model.*not found|does not exist|unknown model/.test(low)) {
+    const modelPart = modelName ? ` (${modelName})` : "";
+    return `Seçili model${modelPart} ${providerName} tarafında bulunamadı. Üstteki API Ayarları'ndan güncel bir model seçebilirsin.`;
+  }
+
+  if (status === 500 || status === 502 || status === 504 || /timeout|timed out|gateway/.test(low)) {
+    return `${providerName} sunucusuna şu an ulaşılamıyor (geçici bağlantı sorunu). Birazdan tekrar deneyebilir veya API Ayarları'ndan ${alts} servisine geçebilirsin.`;
+  }
+
+  return `${providerName} servisinden beklenmeyen bir yanıt geldi (Kod: ${status}). Birazdan tekrar deneyebilir veya API Ayarları'ndan başka bir sağlayıcı seçebilirsin.`;
+}
+
+function formatNetworkError(err: unknown, providerName: string): AIError {
+  if (err instanceof AIError || err instanceof CancelledTaskError) {
+    throw err;
+  }
+  const msg = err instanceof Error ? err.message : String(err);
+  const low = msg.toLowerCase();
+  if (/timeout|timed out|abort/.test(low)) {
+    return new AIError(
+      `${providerName} yanıt vermekte gecikti (zaman aşımı). İnternetini kontrol edip tekrar deneyebilir veya API Ayarları'ndan başka bir servise geçebilirsin.`,
+      "parse",
+    );
+  }
+  return new AIError(
+    `İnternet bağlantısı kurulamadı veya ${providerName} servisine erişilemedi. Bağlantını kontrol edip tekrar dene.`,
+    "parse",
+  );
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 529]);
 const BACKOFF_MS = [1500, 3500];
@@ -276,40 +345,47 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
     return res;
   };
 
+  const providerName = MOBILE_AI_PRESETS[cfg.preset]?.shortLabel ?? "Yapay zekâ";
+
   // Geçici yoğunlukta (429/502/503) kademeli tekrar dene; Gemini yoğunlukta otomatik flash-lite'a düşsün
-  const res = await withRetry((attempt) => {
-    if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
-    const modelName =
-      attempt > 0 && isGemini && primaryModel !== "gemini-3.5-flash-lite"
-        ? "gemini-3.5-flash-lite"
-        : primaryModel;
-    return runWithModes(modelName);
-  });
+  let res: HttpResult;
+  try {
+    res = await withRetry((attempt) => {
+      if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
+      const modelName =
+        attempt > 0 && isGemini && primaryModel !== "gemini-3.5-flash-lite"
+          ? "gemini-3.5-flash-lite"
+          : primaryModel;
+      return runWithModes(modelName);
+    });
+  } catch (err) {
+    throw formatNetworkError(err, providerName);
+  }
 
   const body = (res.data ?? {}) as OpenAIChatResponse;
   if (!res.ok) {
-    const msg = extractApiErrorMessage(res.data, res.text, res.status);
+    const rawMsg = extractApiErrorMessage(res.data, res.text, res.status);
     throw new AIError(
-      `API hatası (${res.status}): ${msg}`,
+      formatFriendlyApiError(res.status, rawMsg, providerName, primaryModel),
       res.status === 401 || res.status === 403 ? "config" : "parse",
     );
   }
 
   const choice = body.choices?.[0];
-  if (choice?.message?.refusal) throw new AIError("Model bu isteği yanıtlamadı (refusal).", "refusal");
-  if (choice?.finish_reason === "length") throw new AIError("Cevap token sınırında kesildi.", "max_tokens");
+  if (choice?.message?.refusal) throw new AIError("Model bu isteği yanıtlamadı. Tekrar deneyebilirsin.", "refusal");
+  if (choice?.finish_reason === "length") throw new AIError("Cevap yarım kaldı. Tekrar deneyebilirsin.", "max_tokens");
   const text = choice?.message?.content;
-  if (!text) throw new AIError("API boş cevap döndü.", "parse");
+  if (!text) throw new AIError(`${providerName} boş cevap döndü. Tekrar deneyebilirsin.`, "parse");
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJsonText(text));
   } catch {
-    throw new AIError("Cevap geçerli JSON değil.", "parse");
+    throw new AIError(`${providerName} cevabı okunamadı. Tekrar deneyebilirsin.`, "parse");
   }
   const result = opts.schema.safeParse(parsed);
   if (!result.success) {
-    throw new AIError("Cevap beklenen JSON şemasına uymadı.", "parse");
+    throw new AIError(`${providerName} beklenen biçimde yanıt vermedi. Tekrar deneyebilirsin.`, "parse");
   }
   return result.data;
 }
@@ -330,7 +406,7 @@ async function callAnthropic<S extends z.ZodType>(opts: {
   task?: AITask;
 }): Promise<z.infer<S>> {
   const key = anthropicKeySetting();
-  if (!key) throw new AIError("Anthropic API anahtarı eksik. Kurulum ekranından ekle.", "config");
+  if (!key) throw new AIError("Claude API anahtarı eksik. Üstteki API Ayarları'ndan ekleyebilirsin.", "config");
 
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>;
   const system = `${opts.system ?? ""}\n\nRespond ONLY with ONE valid JSON object (no markdown fences, no commentary) matching this JSON schema exactly:\n${JSON.stringify(jsonSchema)}`.trim();
@@ -340,46 +416,51 @@ async function callAnthropic<S extends z.ZodType>(opts: {
     { role: "user", content: opts.prompt },
   ];
 
-  const res = await withRetry(() => {
-    if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
-    return postJson(
-      "https://api.anthropic.com/v1/messages",
-      {
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "anthropic-dangerous-direct-browser-access": "true",
-      },
-      {
-        model: opts.model,
-        max_tokens: Math.max(opts.maxTokens, 1024),
-        system,
-        messages,
-      },
-    );
-  });
+  let res: HttpResult;
+  try {
+    res = await withRetry(() => {
+      if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();
+      return postJson(
+        "https://api.anthropic.com/v1/messages",
+        {
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        {
+          model: opts.model,
+          max_tokens: Math.max(opts.maxTokens, 1024),
+          system,
+          messages,
+        },
+      );
+    });
+  } catch (err) {
+    throw formatNetworkError(err, "Claude");
+  }
 
   const body = (res.data ?? {}) as AnthropicResponse;
   if (!res.ok) {
-    const msg = body.error?.message ?? res.text.slice(0, 200) ?? `HTTP ${res.status}`;
+    const rawMsg = body.error?.message ?? res.text.slice(0, 200) ?? `HTTP ${res.status}`;
     throw new AIError(
-      `Claude API hatası (${res.status}): ${msg}`,
+      formatFriendlyApiError(res.status, rawMsg, "Claude", opts.model),
       res.status === 401 || res.status === 403 ? "config" : "parse",
     );
   }
-  if (body.stop_reason === "refusal") throw new AIError("Model bu isteği yanıtlamadı.", "refusal");
-  if (body.stop_reason === "max_tokens") throw new AIError("Cevap token sınırında kesildi.", "max_tokens");
+  if (body.stop_reason === "refusal") throw new AIError("Model bu isteği yanıtlamadı. Tekrar deneyebilirsin.", "refusal");
+  if (body.stop_reason === "max_tokens") throw new AIError("Cevap yarım kaldı. Tekrar deneyebilirsin.", "max_tokens");
 
   const text = body.content?.find((b) => b.type === "text")?.text ?? "";
-  if (!text) throw new AIError("Claude boş cevap döndü.", "parse");
+  if (!text) throw new AIError("Claude boş cevap döndü. Tekrar deneyebilirsin.", "parse");
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(extractJsonText(text));
   } catch {
-    throw new AIError("Cevap geçerli JSON değil.", "parse");
+    throw new AIError("Claude cevabı okunamadı. Tekrar deneyebilirsin.", "parse");
   }
   const result = opts.schema.safeParse(parsed);
-  if (!result.success) throw new AIError("Cevap beklenen JSON şemasına uymadı.", "parse");
+  if (!result.success) throw new AIError("Claude beklenen biçimde yanıt vermedi. Tekrar deneyebilirsin.", "parse");
   return result.data;
 }
 
