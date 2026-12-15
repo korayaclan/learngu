@@ -308,9 +308,18 @@ function WordRow({
           className="accent-primary size-4 shrink-0"
         />
         <button type="button" onClick={onToggleOpen} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span className="w-8 shrink-0 text-center text-2xl" aria-hidden>
-            {c.emoji ?? ""}
-          </span>
+          {c.emoji ? (
+            <span className="w-8 shrink-0 text-center text-2xl" aria-hidden>
+              {c.emoji}
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="bg-primary/12 text-primary ring-primary/20 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-1"
+            >
+              {(c.front.trim()[0] ?? "?").toLocaleLowerCase("en")}
+            </span>
+          )}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{c.front}</span>
             <span className="text-muted-foreground block truncate text-sm">{c.back}</span>

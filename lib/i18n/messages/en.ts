@@ -261,6 +261,10 @@ export const en = {
     aiFills: "The AI fills in the meaning in your language and an example sentence.",
     stopReading: "Stop reading",
     readAloud: "Read aloud",
+    tapToFlip: "Tap card to flip",
+    swipeHint: "👆 Tap: flip · 👈 Left: again · 👉 Right: good",
+    swipeAgain: "← Again",
+    swipeGood: "Good →",
     typing: {
       modeLabel: "Study mode",
       modeFlip: "Flashcards",

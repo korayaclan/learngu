@@ -5,7 +5,7 @@ import { examplesNote, nativeLanguageRule } from "@/lib/prompts/lang";
 import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
 
 const EMOJI_RULE =
-  "A single emoji that clearly shows the word if it is concrete (a colour, animal, food, object, weather, place, body part, vehicle...). Empty string if the word is abstract or you are not sure.";
+  "A single emoji ONLY if it is a direct, exact visual match for the word itself (e.g. printer -> 🖨️, apple -> 🍎, dog -> 🐶). NEVER substitute a related or similar object (e.g. NEVER use chair 🪑 for desk, NEVER use phone for laptop). Return empty string \"\" if abstract or no exact emoji exists.";
 const EXAMPLE_TR_RULE =
   "The example sentence translated into natural, everyday language in the learner's native language (a full sentence, not word by word).";
 

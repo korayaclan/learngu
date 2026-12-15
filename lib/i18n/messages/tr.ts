@@ -251,6 +251,10 @@ export const tr: Messages = {
     aiFills: "Türkçe anlamı ve örnek cümleyi yapay zekâ doldurur.",
     stopReading: "Okumayı durdur",
     readAloud: "Sesli oku",
+    tapToFlip: "Çevirmek için karta dokun",
+    swipeHint: "👆 Dokun: çevir · 👈 Sola: tekrar · 👉 Sağa: bildim (İyi)",
+    swipeAgain: "← Tekrar",
+    swipeGood: "Bildim (İyi) →",
     typing: {
       modeLabel: "Çalışma biçimi",
       modeFlip: "Kartla",
