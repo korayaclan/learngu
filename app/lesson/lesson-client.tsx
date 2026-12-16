@@ -126,6 +126,21 @@ export function LessonClient() {
     }
   }
 
+  async function cancelActiveLesson() {
+    if (!lesson || !window.confirm(m.lesson.confirmCancel)) return;
+    setError(null);
+    const id = lesson.id;
+    try {
+      await api(`/api/lesson/${id}`, { method: "DELETE" });
+      setLesson(null);
+      setChoosing(false);
+      setReviewing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   function backToLessonHome() {
     setLesson(null);
     setReviewing(false);
@@ -152,6 +167,14 @@ export function LessonClient() {
               <>
                 <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
                   {m.lesson.changeTopic}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={cancelActiveLesson}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  {m.lesson.cancelSession}
                 </Button>
                 <Link
                   href="/"

@@ -126,8 +126,11 @@ export function SplashIntro() {
             showSubtitle ? "mt-3.5 max-h-10 translate-y-0 opacity-100" : "mt-0 max-h-0 -translate-y-2 opacity-0",
           )}
         >
-          <span className="text-primary/85 dark:text-primary/90 inline-block text-xs font-bold tracking-[0.22em] uppercase">
-            Community Edition
+          <span
+            lang="en"
+            className="text-primary/85 dark:text-primary/90 inline-block text-xs font-bold tracking-[0.22em]"
+          >
+            COMMUNITY EDITION
           </span>
         </div>
       </div>

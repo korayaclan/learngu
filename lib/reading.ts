@@ -20,10 +20,12 @@ import {
 import {
   READING_TOPICS,
   readingTopicLabel,
+  type CompletedReadingDTO,
   type ReadingAnswer,
   type ReadingDTO,
   type ReadingStateDTO,
 } from "@/lib/reading-types";
+import type { Messages } from "@/lib/i18n";
 import { getNativeLanguageForAI, getT } from "@/lib/i18n/server";
 import { getLanguage } from "@/lib/languages";
 import { targetPack, type TargetPack } from "@/lib/prompts/target";
@@ -83,6 +85,20 @@ async function toDTO(r: Reading): Promise<ReadingDTO> {
   };
 }
 
+function toCompletedDTO(r: Reading, t: Messages): CompletedReadingDTO {
+  const c = parse(r);
+  return {
+    id: r.id,
+    date: r.date,
+    topic: r.topic,
+    topicLabel: readingTopicLabel(r.topic, t),
+    titleEn: c.draft.titleEn,
+    titleTr: c.draft.titleTr,
+    score: r.score ?? 0,
+    total: c.draft.questions.length,
+  };
+}
+
 async function save(id: number, c: StoredReading, score?: number | null) {
   return db.reading.update({
     where: { id, profileId: await getProfileId() },
@@ -105,16 +121,24 @@ async function suggestTopic() {
 }
 
 export async function getReadingState(): Promise<ReadingStateDTO> {
-  const t = await getT();
-  const reading = await db.reading.findFirst({
-    where: { profileId: await getProfileId(), date: dayKey() },
-    orderBy: { id: "desc" },
-  });
+  const profileId = await getProfileId();
+  const [t, activeReading, completedRows, suggestedTopic] = await Promise.all([
+    getT(),
+    db.reading.findFirst({ where: { profileId, date: dayKey(), score: null }, orderBy: { id: "desc" } }),
+    db.reading.findMany({ where: { profileId, score: { not: null } }, orderBy: { id: "desc" }, take: 20 }),
+    suggestTopic(),
+  ]);
   return {
-    reading: reading ? await toDTO(reading) : null,
+    reading: activeReading ? await toDTO(activeReading) : null,
+    completedReadings: completedRows.map((r) => toCompletedDTO(r, t)),
     topics: READING_TOPICS.map(({ key }) => ({ key, label: t.readingTopics[key] ?? key })),
-    suggestedTopic: await suggestTopic(),
+    suggestedTopic,
   };
+}
+
+/** Aktif ya da tamamlanan bir okuma oturumunu sil. */
+export async function deleteReading(id: number) {
+  await db.reading.deleteMany({ where: { id, profileId: await getProfileId() } });
 }
 
 // ── Kalite ──────────────────────────────────────────────────────

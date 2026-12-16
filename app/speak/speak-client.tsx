@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ChevronRight, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SwipeDeleteRow } from "@/components/ui/swipe-delete-row";
 import { Textarea } from "@/components/ui/textarea";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -18,15 +19,58 @@ import { mistakeLabel } from "@/lib/mistake-types";
 import { SCENARIO_CATEGORIES, scenarioText, type Scenario, type ScenarioCategory } from "@/lib/scenarios";
 import { cn } from "@/lib/utils";
 
+const ACTIVE_CONV_KEY = "learngu.speak.activeConversationId";
+
+function readActiveConvId(): number | null {
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_CONV_KEY);
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActiveConvId(id: number | null) {
+  try {
+    if (id === null) sessionStorage.removeItem(ACTIVE_CONV_KEY);
+    else sessionStorage.setItem(ACTIVE_CONV_KEY, String(id));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
-  const t = useT().speak;
+  const m = useT();
+  const t = m.speak;
   const locale = useLocale();
   const intl = useIntlLocale();
   const text = (s: Scenario) => scenarioText(s, locale);
   const [conversation, setConversation] = useState<ConversationDTO | null>(null);
   const [recent, setRecent] = useState<ConversationDTO[]>([]);
+  const [restoring, setRestoring] = useState(() => readActiveConvId() !== null);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<ScenarioCategory | "all">("all");
+
+  // Sekme değiştirip dönünce kullanıcı geri çıkmadıysa kaldığı sohbeti otomatik geri yükle
+  useEffect(() => {
+    const savedId = readActiveConvId();
+    if (!savedId) return;
+    let cancelled = false;
+    api<ConversationDTO>(`/api/speak/conversations/${savedId}`)
+      .then((c) => {
+        if (!cancelled) setConversation(c);
+      })
+      .catch(() => {
+        writeActiveConvId(null);
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (conversation) return;
@@ -35,18 +79,67 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
       .catch((e: Error) => setError(e.message));
   }, [conversation]);
 
-  async function start(scenarioId: string) {
+  function openConversation(c: ConversationDTO) {
+    writeActiveConvId(c.id);
+    setConversation(c);
+  }
+
+  function closeConversation() {
+    writeActiveConvId(null);
+    setConversation(null);
+  }
+
+  async function start(scenarioId: string, forceNew = false) {
     setError(null);
+    if (!forceNew) {
+      const existing = recent.find((c) => c.scenario === scenarioId);
+      if (existing) {
+        openConversation(existing);
+        return;
+      }
+    }
     try {
-      setConversation(
-        await api<ConversationDTO>("/api/speak/conversations", {
-          method: "POST",
-          body: JSON.stringify({ scenario: scenarioId }),
-        }),
-      );
+      const created = await api<ConversationDTO>("/api/speak/conversations", {
+        method: "POST",
+        body: JSON.stringify({ scenario: scenarioId }),
+      });
+      openConversation(created);
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+
+  async function deleteRecent(id: number) {
+    setError(null);
+    const prev = recent;
+    setRecent((list) => list.filter((c) => c.id !== id));
+    if (readActiveConvId() === id) writeActiveConvId(null);
+    try {
+      await api(`/api/speak/conversations/${id}`, { method: "DELETE" });
+    } catch (e) {
+      setRecent(prev);
+      setError((e as Error).message);
+    }
+  }
+
+  async function resetActiveConversation(current: ConversationDTO) {
+    if (!window.confirm(t.confirmReset)) return;
+    setError(null);
+    try {
+      await api(`/api/speak/conversations/${current.id}`, { method: "DELETE" });
+      setRecent((list) => list.filter((c) => c.id !== current.id));
+      await start(current.scenario, true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  if (restoring) {
+    return (
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 sm:p-6">
+        <p className="text-muted-foreground">{m.common.loading}</p>
+      </main>
+    );
   }
 
   if (conversation) {
@@ -58,7 +151,8 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
         title={scenario ? text(scenario).title : conversation.scenario}
         voice={scenario?.voice}
         onChange={setConversation}
-        onBack={() => setConversation(null)}
+        onBack={closeConversation}
+        onReset={() => resetActiveConversation(conversation)}
       />
     );
   }
@@ -70,6 +164,46 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
         <p className="text-muted-foreground text-sm">{t.intro(scenarios.length)}</p>
       </div>
       {error && <ErrorBox message={error} />}
+
+      {recent.length > 0 && (
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold">{t.recent}</h2>
+              <span className="text-muted-foreground text-xs">{recent.length}</span>
+            </div>
+            <span className="text-muted-foreground text-[11px]">{m.lesson.swipeToDeleteHint}</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {recent.map((c) => {
+              const turns = c.messages.filter((msg) => msg.role === "user").length;
+              const sc = scenarios.find((s) => s.id === c.scenario);
+              return (
+                <SwipeDeleteRow
+                  key={c.id}
+                  onSelect={() => openConversation(c)}
+                  onDelete={() => deleteRecent(c.id)}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="bg-accent flex size-9 shrink-0 items-center justify-center rounded-xl text-lg" aria-hidden>
+                      {sc?.icon ?? "💬"}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">
+                        {sc ? text(sc).title : c.scenario}
+                      </span>
+                      <span className="text-muted-foreground block text-xs">
+                        {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                </SwipeDeleteRow>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.groups}>
         {[{ id: "all" as const, titleTr: t.all, titleEn: t.all }, ...SCENARIO_CATEGORIES].map((c) => {
@@ -104,60 +238,42 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
           <section key={c.id} className="flex flex-col gap-3">
             {category === "all" && <h2 className="text-lg font-bold">{locale === "tr" ? c.titleTr : c.titleEn}</h2>}
             <div className="grid gap-3 sm:grid-cols-2">
-              {list.map((s) => (
-                <button key={s.id} type="button" onClick={() => start(s.id)} className="group rounded-2xl text-left">
-                  <Card className="group-hover:ring-primary/50 h-full transition-all group-hover:-translate-y-0.5">
-                    <CardHeader className="grid-cols-[auto_1fr] gap-x-3">
-                      <span
-                        className="bg-accent row-span-2 flex size-11 items-center justify-center rounded-xl text-2xl"
-                        aria-hidden
-                      >
-                        {s.icon}
-                      </span>
-                      <CardTitle className="flex items-center justify-between gap-2">
-                        {text(s).title}
+              {list.map((s) => {
+                const ongoing = recent.find((r) => r.scenario === s.id);
+                return (
+                  <button key={s.id} type="button" onClick={() => start(s.id)} className="group rounded-2xl text-left">
+                    <Card
+                      className={cn(
+                        "group-hover:ring-primary/50 h-full transition-all group-hover:-translate-y-0.5",
+                        ongoing && "ring-primary/30",
+                      )}
+                    >
+                      <CardHeader className="grid-cols-[auto_1fr] gap-x-3">
                         <span
-                          className="text-muted-foreground ring-foreground/10 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
-                          title={t.minLevel}
+                          className="bg-accent row-span-2 flex size-11 items-center justify-center rounded-xl text-2xl"
+                          aria-hidden
                         >
-                          {s.level}+
+                          {s.icon}
                         </span>
-                      </CardTitle>
-                      <CardDescription>{text(s).description}</CardDescription>
-                    </CardHeader>
-                  </Card>
-                </button>
-              ))}
+                        <CardTitle className="flex items-center justify-between gap-2">
+                          <span className="truncate">{text(s).title}</span>
+                          <span
+                            className="text-muted-foreground ring-foreground/10 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
+                            title={t.minLevel}
+                          >
+                            {s.level}+
+                          </span>
+                        </CardTitle>
+                        <CardDescription>{text(s).description}</CardDescription>
+                      </CardHeader>
+                    </Card>
+                  </button>
+                );
+              })}
             </div>
           </section>
         );
       })}
-
-      {recent.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">{t.recent}</h2>
-          {recent.map((c) => {
-            const turns = c.messages.filter((m) => m.role === "user").length;
-            const sc = scenarios.find((s) => s.id === c.scenario);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setConversation(c)}
-                className="bg-card ring-foreground/[0.07] hover:bg-accent flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm ring-1 transition-colors"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <span aria-hidden>{sc?.icon ?? "💬"}</span>
-                  {sc ? text(sc).title : c.scenario}
-                </span>
-                <span className="text-muted-foreground">
-                  {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
     </main>
   );
 }
@@ -170,12 +286,14 @@ function ChatView({
   voice,
   onChange,
   onBack,
+  onReset,
 }: {
   conversation: ConversationDTO;
   title: string;
   voice?: string;
   onChange: (c: ConversationDTO) => void;
   onBack: () => void;
+  onReset: () => void;
 }) {
   const L = useFillLang();
   const t = useT().speak;
@@ -327,39 +445,57 @@ function ChatView({
           <ArrowLeft className="size-5" aria-hidden />
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h1>
-        {tts.supported && (
-          <div className="flex shrink-0 items-center gap-1.5 text-sm">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => tts.setAutoRead(!tts.autoRead)}
-              aria-label={tts.autoRead ? t.autoReadOn : t.autoReadOff}
-              title={tts.autoRead ? t.autoReadOn : t.autoReadOff}
-              aria-pressed={tts.autoRead}
-              className={cn(
-                "size-9 rounded-full p-0",
-                tts.autoRead
-                  ? "bg-primary/12 text-primary ring-primary/25 hover:bg-primary/20 ring-1"
-                  : "text-muted-foreground",
-              )}
-            >
-              {tts.autoRead ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
-            </Button>
-            <ThemedSelect
-              title={t.speed}
-              ariaLabel={t.speed}
-              size="xs"
-              value={String(tts.rate)}
-              onChange={(v) => tts.setRate(Number(v))}
-              options={[
-                { value: "0.75", label: t.speeds.slow },
-                { value: "0.95", label: t.speeds.normal },
-                { value: "1.1", label: t.speeds.fast },
-              ]}
-            />
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1 text-sm">
+          {tts.supported && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => tts.setAutoRead(!tts.autoRead)}
+                aria-label={tts.autoRead ? t.autoReadOn : t.autoReadOff}
+                title={tts.autoRead ? t.autoReadOn : t.autoReadOff}
+                aria-pressed={tts.autoRead}
+                className={cn(
+                  "size-9 rounded-full p-0",
+                  tts.autoRead
+                    ? "bg-primary/12 text-primary ring-primary/25 hover:bg-primary/20 ring-1"
+                    : "text-muted-foreground",
+                )}
+              >
+                {tts.autoRead ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+              </Button>
+              <ThemedSelect
+                title={t.speed}
+                ariaLabel={t.speed}
+                size="xs"
+                value={String(tts.rate)}
+                onChange={(v) => tts.setRate(Number(v))}
+                options={[
+                  { value: "0.75", label: t.speeds.slow },
+                  { value: "0.95", label: t.speeds.normal },
+                  { value: "1.1", label: t.speeds.fast },
+                ]}
+              />
+            </>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              tts.stop();
+              if (stt.listening) stt.stop();
+              onReset();
+            }}
+            disabled={pending !== null}
+            aria-label={t.reset}
+            title={t.reset}
+            className="text-muted-foreground hover:text-destructive size-9 rounded-full p-0"
+          >
+            <RotateCcw className="size-4" aria-hidden />
+          </Button>
+        </div>
       </header>
       {tts.deviceVoiceMissing && (
         <p className="bg-muted text-muted-foreground border-b px-3 py-2 text-xs">{t.noDeviceVoice}</p>

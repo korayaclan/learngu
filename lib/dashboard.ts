@@ -55,22 +55,30 @@ export async function getToday(now = new Date()) {
       if (queue.totalCards > 0 && !queue.card && minutesDone > 0) done = true;
     } else if (b.key === "lesson") {
       const l = lessonState.lesson;
+      const doneToday = lessonState.completedLessons.find((c) => c.date === date);
       const suggested = lessonState.topics.find((t) => t.type === lessonState.suggestedTopic);
       if (l?.score != null) {
         detail = `${l.topicLabel} · ${l.score}/${l.exercises.length}`;
         done = true;
       } else if (l) {
         detail = `${l.topicLabel} · ${m.exercises(Object.keys(l.answers).length, l.exercises.length)}`;
+      } else if (doneToday) {
+        detail = `${doneToday.topicLabel} · ${doneToday.score}/${doneToday.total}`;
+        done = true;
       } else {
         detail = m.suggestedTopic(suggested?.label ?? mistakeLabel(lessonState.suggestedTopic, locale));
       }
     } else if (b.key === "listening") {
       const r = readingState.reading;
+      const doneToday = readingState.completedReadings.find((c) => c.date === date);
       if (r?.score != null) {
         detail = `${r.topicLabel} · ${r.score}/${r.questions.length}`;
         done = true;
       } else if (r) {
         detail = `${r.topicLabel} · ${m.questions(Object.keys(r.answers).length, r.questions.length)}`;
+      } else if (doneToday) {
+        detail = `${doneToday.topicLabel} · ${doneToday.score}/${doneToday.total}`;
+        done = true;
       } else {
         detail = m.readingIntro;
       }

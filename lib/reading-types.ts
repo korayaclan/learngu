@@ -55,8 +55,20 @@ export type ReadingDTO = {
   score: number | null;
 };
 
+export type CompletedReadingDTO = {
+  id: number;
+  date: string;
+  topic: string;
+  topicLabel: string;
+  titleEn: string;
+  titleTr: string;
+  score: number;
+  total: number;
+};
+
 export type ReadingStateDTO = {
   reading: ReadingDTO | null;
+  completedReadings: CompletedReadingDTO[];
   topics: { key: string; label: string }[];
   suggestedTopic: string;
 };

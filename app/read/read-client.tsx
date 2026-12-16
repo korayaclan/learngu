@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SwipeDeleteRow } from "@/components/ui/swipe-delete-row";
 import { ThemedSelect } from "@/components/ui/themed-select";
-import { useT } from "@/components/i18n-provider";
+import { useLocale, useT } from "@/components/i18n-provider";
 import { usePassagePlayer } from "@/hooks/use-passage-player";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
-import type { ReadingDTO, ReadingStateDTO } from "@/lib/reading-types";
+import { INTL_LOCALE } from "@/lib/i18n";
+import type { CompletedReadingDTO, ReadingDTO, ReadingStateDTO } from "@/lib/reading-types";
 import { cn } from "@/lib/utils";
 
 const SPEEDS: { value: number; label: "slow" | "normal" | "fast" }[] = [
@@ -19,13 +21,37 @@ const SPEEDS: { value: number; label: "slow" | "normal" | "fast" }[] = [
   { value: 1.05, label: "fast" },
 ];
 
+function toCompletedReadingSummary(r: ReadingDTO): CompletedReadingDTO {
+  return {
+    id: r.id,
+    date: r.date,
+    topic: r.topic,
+    topicLabel: r.topicLabel,
+    titleEn: r.titleEn,
+    titleTr: r.titleTr,
+    score: r.score ?? 0,
+    total: r.questions.length,
+  };
+}
+
+function localDayKey(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function ReadClient() {
   const m = useT();
   const [state, setState] = useState<ReadingStateDTO | null>(null);
   const [reading, setReading] = useState<ReadingDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [loadingReadingId, setLoadingReadingId] = useState<number | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   useStudyTimer("listening");
 
   useEffect(() => {
@@ -43,6 +69,7 @@ export function ReadClient() {
     try {
       setReading(await api<ReadingDTO>("/api/read", { method: "POST", body: JSON.stringify({ topic }) }));
       setChoosing(false);
+      setReviewing(false);
       window.scrollTo({ top: 0 });
     } catch (e) {
       const msg = (e as Error).message;
@@ -52,7 +79,75 @@ export function ReadClient() {
     }
   }
 
+  async function openCompleted(id: number) {
+    setLoadingReadingId(id);
+    setError(null);
+    try {
+      const r = await api<ReadingDTO>(`/api/read/${id}`);
+      setReading(r);
+      setReviewing(true);
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoadingReadingId(null);
+    }
+  }
+
+  async function deleteCompleted(id: number) {
+    setError(null);
+    const prevList = state?.completedReadings ?? [];
+    setState((prev) =>
+      prev ? { ...prev, completedReadings: prev.completedReadings.filter((c) => c.id !== id) } : prev,
+    );
+    try {
+      await api(`/api/read/${id}`, { method: "DELETE" });
+    } catch (e) {
+      setState((prev) => (prev ? { ...prev, completedReadings: prevList } : prev));
+      setError((e as Error).message);
+    }
+  }
+
+  async function cancelActiveReading() {
+    if (!reading || !window.confirm(m.lesson.confirmCancel)) return;
+    setError(null);
+    const id = reading.id;
+    try {
+      await api(`/api/read/${id}`, { method: "DELETE" });
+      setReading(null);
+      setChoosing(false);
+      setReviewing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  function handleReadingChange(updated: ReadingDTO) {
+    setReading((prev) =>
+      prev?.id === updated.id ? { ...updated, answers: { ...prev.answers, ...updated.answers } } : updated,
+    );
+    if (updated.score !== null) {
+      setState((prev) => {
+        if (!prev) return prev;
+        const summary = toCompletedReadingSummary(updated);
+        const rest = (prev.completedReadings ?? []).filter((c) => c.id !== updated.id);
+        return { ...prev, completedReadings: [summary, ...rest] };
+      });
+    }
+  }
+
+  function backToReadHome() {
+    setReading(null);
+    setReviewing(false);
+    setChoosing(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  const isCompletedView = Boolean(reading && (reviewing || reading.score !== null));
   const showChooser = state && (!reading || choosing);
+  const completedReadings = state?.completedReadings ?? [];
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
@@ -61,16 +156,32 @@ export function ReadClient() {
         {reading && !choosing && (
           <div className="flex flex-wrap items-center gap-2">
             <Score reading={reading} />
-            <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
-              {m.lesson.changeTopic}
-            </Button>
-            <Link
-              href="/"
-              title={m.lesson.exitHint}
-              className={buttonVariants({ variant: "ghost", size: "xs" })}
-            >
-              {m.lesson.exit}
-            </Link>
+            {isCompletedView ? (
+              <Button variant="outline" size="xs" onClick={backToReadHome}>
+                {m.read.backToReadings}
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" size="xs" onClick={() => setChoosing(true)}>
+                  {m.lesson.changeTopic}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={cancelActiveReading}
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  {m.lesson.cancelSession}
+                </Button>
+                <Link
+                  href="/"
+                  title={m.lesson.exitHint}
+                  className={buttonVariants({ variant: "ghost", size: "xs" })}
+                >
+                  {m.lesson.exit}
+                </Link>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -86,23 +197,112 @@ export function ReadClient() {
         <ReadingView
           key={reading.id}
           reading={reading}
-          onChange={(r) =>
-            setReading((prev) => (prev?.id === r.id ? { ...r, answers: { ...prev.answers, ...r.answers } } : r))
-          }
+          onChange={handleReadingChange}
           onError={setError}
-          onNew={() => setChoosing(true)}
+          onNew={backToReadHome}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={reading ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={reading && reading.score === null ? () => setChoosing(false) : undefined}
+          />
+          {completedReadings.length > 0 && (
+            <CompletedReadingsList
+              readings={completedReadings}
+              loadingId={loadingReadingId}
+              disabled={creating}
+              onSelect={openCompleted}
+              onDelete={deleteCompleted}
+            />
+          )}
+        </>
       )}
     </main>
+  );
+}
+
+function CompletedReadingsList({
+  readings,
+  loadingId,
+  disabled,
+  onSelect,
+  onDelete,
+}: {
+  readings: CompletedReadingDTO[];
+  loadingId: number | null;
+  disabled: boolean;
+  onSelect: (id: number) => void;
+  onDelete: (id: number) => void;
+}) {
+  const m = useT();
+  const locale = useLocale();
+  const todayKey = localDayKey(0);
+  const yesterdayKey = localDayKey(-1);
+
+  function formatDate(dateKey: string) {
+    if (dateKey === todayKey) return m.lesson.today;
+    if (dateKey === yesterdayKey) return m.lesson.yesterday;
+    const match = dateKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return dateKey;
+    const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return d.toLocaleDateString(INTL_LOCALE[locale], { day: "numeric", month: "short" });
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base font-semibold">{m.read.completedReadings}</h2>
+          <span className="text-muted-foreground text-xs">{readings.length}</span>
+        </div>
+        <span className="text-muted-foreground text-[11px]">{m.lesson.swipeToDeleteHint}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {readings.map((item) => {
+          const pct = item.total > 0 ? item.score / item.total : 0;
+          const scoreTone =
+            pct >= 0.7
+              ? "bg-green-500/15 text-green-700 dark:text-green-300"
+              : pct >= 0.5
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                : "bg-muted text-muted-foreground";
+          const isLoading = loadingId === item.id;
+          return (
+            <SwipeDeleteRow
+              key={item.id}
+              disabled={disabled || loadingId !== null}
+              onSelect={() => onSelect(item.id)}
+              onDelete={() => onDelete(item.id)}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <CheckCircle2 className="size-4 shrink-0 text-green-600 dark:text-green-400" aria-hidden />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">{item.titleEn}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {item.topicLabel} · {formatDate(item.date)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", scoreTone)}>
+                  {item.score}/{item.total}
+                </span>
+                {isLoading ? (
+                  <Loader2 className="text-primary size-4 animate-spin" aria-hidden />
+                ) : (
+                  <ChevronRight className="text-muted-foreground size-4" aria-hidden />
+                )}
+              </div>
+            </SwipeDeleteRow>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

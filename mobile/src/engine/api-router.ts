@@ -32,7 +32,7 @@ import {
 import { addLabel, removeLabel } from "@/lib/ai-log";
 import { BLOCK_KEYS, type BlockKey } from "@/lib/blocks";
 import { addCard, deleteCard, enrichCards, getQueue, listCards, requeueCards, reviewCard, updateCard } from "@/lib/cards";
-import { getHint, rateReply, sendMessage, setMistakeFlag, startConversation, toDTO as convToDTO } from "@/lib/coach";
+import { deleteConversation, getHint, rateReply, sendMessage, setMistakeFlag, startConversation, toDTO as convToDTO } from "@/lib/coach";
 import { getLanguage, guessLanguage, isLanguageCode } from "@/lib/languages";
 import { answerExercise, createLesson, deleteLesson, flagExercise, getLesson, getLessonState } from "@/lib/lesson";
 import { buildTest, getPlacementState, submitPlacement } from "@/lib/placement";
@@ -40,7 +40,7 @@ import type { PlacementSubmitDTO } from "@/lib/placement-types";
 import { looksTurkish } from "@/lib/prompts/lang";
 import { targetPack } from "@/lib/prompts/target";
 import { buildTranslatePrompt, locateSelection, TranslateSchema } from "@/lib/prompts/translate";
-import { addReadingWord, answerReading, createReading, flagReadingQuestion, getReadingState, revealReading } from "@/lib/reading";
+import { addReadingWord, answerReading, createReading, deleteReading, flagReadingQuestion, getReading, getReadingState, revealReading } from "@/lib/reading";
 import { addStudyMinutes } from "@/lib/study";
 import { UserError } from "@/lib/user-error";
 
@@ -379,6 +379,14 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
         throw err;
       }
     }
+    m = p.match(/^\/api\/read\/(\d+)$/);
+    if (m && method === "GET") {
+      return json(await getReading(Number(m[1])));
+    }
+    if (m && method === "DELETE") {
+      await deleteReading(Number(m[1]));
+      return json({ ok: true });
+    }
     m = p.match(/^\/api\/read\/(\d+)\/answer$/);
     if (m && method === "POST") {
       const id = Number(m[1]);
@@ -435,6 +443,10 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       });
       if (!conversation) return userError("notFound", 404);
       return json(convToDTO(conversation));
+    }
+    if (m && method === "DELETE") {
+      await deleteConversation(Number(m[1]));
+      return json({ ok: true });
     }
     m = p.match(/^\/api\/speak\/conversations\/(\d+)\/messages$/);
     if (m && method === "POST") {

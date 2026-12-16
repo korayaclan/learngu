@@ -36,6 +36,11 @@ export async function startConversation(scenarioId: string) {
   return toDTO(conversation);
 }
 
+/** Sohbet oturumunu sil. */
+export async function deleteConversation(id: number) {
+  await db.conversation.deleteMany({ where: { id, profileId: await getProfileId() } });
+}
+
 /** Kullanıcı mesajını koça gönderir, cevabı ve düzeltmeleri kaydeder. */
 export async function sendMessage(conversationId: number, text: string) {
   const conversation = await db.conversation.findUniqueOrThrow({
