@@ -284,7 +284,7 @@ export const tr: Messages = {
       rateTitle: "Nasıl geçti?",
       suggested: "önerilen",
       rateKeys: "Enter: önerilen · 1–4: seç",
-      continueKey: "Devam (Enter)",
+      continueKey: "Devam",
       spellingNote: (w) => `Doğru yazım: ${w}`,
       enriching: (n) => `${n} kart için resim ve çeviri hazırlanıyor…`,
     },
@@ -405,7 +405,7 @@ export const tr: Messages = {
   },
   speak: {
     noDeviceVoice:
-      "Bu cihazda bu dil için ses yok, mesajlar sesli okunmuyor. Windows'ta: Ayarlar → Saat ve dil → Konuşma → Ses ekle.",
+      "Bu cihazda bu dil için ses yok, mesajlar sesli okunmuyor. Cihaz ayarlarından (Erişilebilirlik → Metin-konuşma) dil sesi ekleyebilirsin.",
     title: "Konuşma koçu",
     intro: (n) => `${n} senaryodan birini seç. Koç rolündeki kişi gibi konuşur, her mesajını düzeltir.`,
     groups: "Senaryo grupları",
@@ -422,8 +422,8 @@ export const tr: Messages = {
     hintLoading: "İpucu hazırlanıyor…",
     hint: "💡 Ne diyeceğimi bilmiyorum",
     listening: "Dinliyorum… {L} konuş, bitince ⏹ bas",
-    placeholder: "Type or 🎤 speak in English… (Enter: gönder, Shift+Enter: yeni satır)",
-    placeholderNoMic: "Type in English… (Enter: gönder, Shift+Enter: yeni satır)",
+    placeholder: "{L} yaz veya 🎤 konuş…",
+    placeholderNoMic: "{L} yaz…",
     stopListening: "Dinlemeyi durdur",
     dictate: "Konuşarak yaz",
     send: "Gönder",
@@ -493,7 +493,7 @@ export const tr: Messages = {
     welcome: "Seni tanıyalım",
     about: "Bu test başlangıç seviyeni (A1–C1) ve zayıf konularını belirler. Dersler, konuşma koçu ve kartlar bu sonuca göre ayarlanır.",
     bullet1: "30 çoktan seçmeli soru: dil bilgisi, kelime ve 2 kısa okuma parçası. Sorular giderek zorlaşır.",
-    bullet2: "3 konuşma sorusu: mikrofona ya da klavyeyle, her birine yaklaşık 1 dakika.",
+    bullet2: "3 konuşma sorusu: mikrofonla ya da yazarak, her birine yaklaşık 1 dakika.",
     bullet2NoMic: "3 konuşma sorusu: cevaplarını yazarak, her birine yaklaşık 1 dakika.",
     bullet3: "Toplam 20–25 dakika. Yarıda bırakırsan kaldığın yerden devam edersin.",
     dontGuess: "Bilmediğin soruda tahmin etme, \"Bilmiyorum\"a bas: sonuç daha doğru çıkar.",
@@ -538,11 +538,12 @@ export const tr: Messages = {
   },
   speech: {
     errors: {
-      "not-allowed": "Mikrofon izni verilmedi. Adres çubuğundaki kilit simgesinden mikrofona izin ver.",
-      "service-not-allowed": "Bu tarayıcıda konuşma tanıma kapalı. Chrome veya Edge kullan.",
+      "not-allowed": "Mikrofon izni verilmedi. Cihaz ayarlarından uygulama için mikrofon iznini aç.",
+      "service-not-allowed":
+        "Konuşma tanıma bu cihazda kapalı veya kullanılamıyor. Cihaz ayarlarından mikrofon ve sesli yazma iznini kontrol et.",
       "audio-capture": "Mikrofon bulunamadı.",
       network: "Konuşma tanıma için internet bağlantısı gerekiyor.",
-      "language-not-supported": "Tarayıcı {L} konuşma tanımayı desteklemiyor.",
+      "language-not-supported": "Bu cihaz {L} konuşma tanımayı desteklemiyor.",
     },
     generic: (code) => `Konuşma tanıma hatası: ${code}`,
   },

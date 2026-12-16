@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
 import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
@@ -313,15 +314,37 @@ function ChatView({
       className="mx-auto flex h-[calc(100dvh-var(--nav-bottom))] w-full max-w-3xl flex-col"
       data-speak-voice={voice}
     >
-      <header className="flex items-center gap-3 border-b p-3">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          {t.back}
+      <header className="flex items-center gap-2 border-b px-3 py-2.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          aria-label={t.back}
+          title={t.back}
+          className="size-9 shrink-0 rounded-full p-0"
+        >
+          <ArrowLeft className="size-5" aria-hidden />
         </Button>
-        <h1 className="font-bold">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h1>
         {tts.supported && (
-          <div className="ml-auto flex items-center gap-1 text-sm">
-            <Button variant="ghost" size="sm" onClick={() => tts.setAutoRead(!tts.autoRead)}>
-              {tts.autoRead ? t.autoReadOn : t.autoReadOff}
+          <div className="flex shrink-0 items-center gap-1.5 text-sm">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => tts.setAutoRead(!tts.autoRead)}
+              aria-label={tts.autoRead ? t.autoReadOn : t.autoReadOff}
+              title={tts.autoRead ? t.autoReadOn : t.autoReadOff}
+              aria-pressed={tts.autoRead}
+              className={cn(
+                "size-9 rounded-full p-0",
+                tts.autoRead
+                  ? "bg-primary/12 text-primary ring-primary/25 hover:bg-primary/20 ring-1"
+                  : "text-muted-foreground",
+              )}
+            >
+              {tts.autoRead ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
             </Button>
             <ThemedSelect
               title={t.speed}
@@ -349,7 +372,14 @@ function ChatView({
         {pending && (
           <>
             <Bubble role="user">{pending}</Bubble>
-            <p className="text-muted-foreground text-sm">{t.typing}</p>
+            <div className="bg-card ring-foreground/[0.07] text-muted-foreground inline-flex items-center gap-2 self-start rounded-2xl rounded-bl-md px-4 py-2.5 text-sm ring-1">
+              <span className="inline-flex items-center gap-1" aria-hidden>
+                <span className="bg-primary/65 size-1.5 animate-bounce rounded-full [animation-delay:-0.3s]" />
+                <span className="bg-primary/65 size-1.5 animate-bounce rounded-full [animation-delay:-0.15s]" />
+                <span className="bg-primary/65 size-1.5 animate-bounce rounded-full" />
+              </span>
+              <span>{t.typing}</span>
+            </div>
           </>
         )}
         <div ref={bottomRef} />
@@ -376,9 +406,9 @@ function ChatView({
                 send();
               }
             }}
-            placeholder={stt.listening ? L(t.listening) : stt.supported ? t.placeholder : t.placeholderNoMic}
-            rows={2}
-            className="min-h-12 resize-none"
+            placeholder={stt.listening ? L(t.listening) : L(stt.supported ? t.placeholder : t.placeholderNoMic)}
+            rows={1}
+            className="min-h-11 max-h-28 resize-none"
             autoFocus
           />
           {stt.supported && (

@@ -273,10 +273,12 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
       ? "gemini-3.5-flash-lite"
       : cfg.model;
 
-  // Düşünmeli modellerde gereksiz uzun akıl yürütmeyi kıs (kart/çeviri: none, ders/sohbet: low)
+  // Düşünmeli modellerde gereksiz uzun akıl yürütmeyi kıs
+  // (kart/çeviri ve canlı sohbet cevabı: Gemini'de "none" ile anlık yanıt; ders/seviye testi: "low")
+  const isLiveChat = opts.task === "coach.reply";
   const desiredReasoning: "none" | "low" | null =
     isGemini || official
-      ? opts.tier === "fast"
+      ? opts.tier === "fast" || isLiveChat
         ? isGemini
           ? "none"
           : "low"
@@ -286,7 +288,11 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
       : null;
 
   const tokenLimit =
-    opts.tier === "fast" ? Math.max(opts.maxTokens, 1024) : Math.max(opts.maxTokens, 2500);
+    opts.tier === "fast"
+      ? Math.max(opts.maxTokens, 1024)
+      : isLiveChat
+        ? Math.max(opts.maxTokens, 1400)
+        : Math.max(opts.maxTokens, 2500);
 
   const run = async (mode: FormatMode, modelName: string, includeReasoning: boolean) => {
     if (isAiTaskCancelled(opts.task)) throw new CancelledTaskError();

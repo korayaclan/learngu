@@ -13,29 +13,29 @@
 
 <p align="center">
   <a href="https://github.com/korayaclan/learngu/releases/latest">
-    <img src="https://img.shields.io/badge/Android_APK_%C4%B0ndir-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir (Learngu CE)" />
+    <img src="https://img.shields.io/badge/Android_APK_%C4%B0ndir-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" height="24" alt="Android APK İndir (Learngu CE)" />
   </a>
   <a href="https://github.com/korayaclan/learngu/issues">
-    <img src="https://img.shields.io/badge/Sorun_Bildir-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" alt="Android Sorunu Bildir" />
+    <img src="https://img.shields.io/badge/Sorun_Bildir-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" height="24" alt="Android Sorunu Bildir" />
   </a>
   <a href="#-kurulum-ve-ilk-ayar">
-    <img src="https://img.shields.io/badge/Kurulum-H%C4%B1zl%C4%B1_Ba%C5%9Flang%C4%B1%C3%A7-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Kurulum Rehberi" />
+    <img src="https://img.shields.io/badge/Kurulum-H%C4%B1zl%C4%B1_Ba%C5%9Flang%C4%B1%C3%A7-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" height="24" alt="Kurulum Rehberi" />
   </a>
   <a href="https://github.com/berke-turk/learngu">
-    <img src="https://img.shields.io/badge/Masa%C3%BCst%C3%BC_S%C3%BCr%C3%BCm-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" alt="Masaüstü Sürüm" />
+    <img src="https://img.shields.io/badge/Masa%C3%BCst%C3%BC_S%C3%BCr%C3%BCm-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" height="24" alt="Masaüstü Sürüm" />
   </a>
 </p>
 
 <p align="center">
   <a href="https://github.com/korayaclan/learngu/releases/latest">
-    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=S%C3%BCr%C3%BCm" alt="Son Sürüm" />
+    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=S%C3%BCr%C3%BCm" height="20" alt="Son Sürüm" />
   </a>
   <a href="https://github.com/korayaclan/learngu/releases">
-    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=%C4%B0ndirme" alt="Toplam İndirme" />
+    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=%C4%B0ndirme" height="20" alt="Toplam İndirme" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" height="20" alt="Android 8.0+" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=Lisans" alt="Lisans" />
+    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=Lisans" height="20" alt="Lisans" />
   </a>
 </p>
 

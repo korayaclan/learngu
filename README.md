@@ -13,29 +13,29 @@
 
 <p align="center">
   <a href="https://github.com/korayaclan/learngu/releases/latest">
-    <img src="https://img.shields.io/badge/Download_APK-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (Learngu CE)" />
+    <img src="https://img.shields.io/badge/Download_APK-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" height="24" alt="Download Android APK (Learngu CE)" />
   </a>
   <a href="https://github.com/korayaclan/learngu/issues">
-    <img src="https://img.shields.io/badge/Report_Issue-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" alt="Report Android Issue" />
+    <img src="https://img.shields.io/badge/Report_Issue-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" height="24" alt="Report Android Issue" />
   </a>
   <a href="#-installation--setup">
-    <img src="https://img.shields.io/badge/Install_Guide-Quick_Start-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Install Guide" />
+    <img src="https://img.shields.io/badge/Install_Guide-Quick_Start-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" height="24" alt="Install Guide" />
   </a>
   <a href="https://github.com/berke-turk/learngu">
-    <img src="https://img.shields.io/badge/Desktop_Edition-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" alt="Desktop Edition" />
+    <img src="https://img.shields.io/badge/Desktop_Edition-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" height="24" alt="Desktop Edition" />
   </a>
 </p>
 
 <p align="center">
   <a href="https://github.com/korayaclan/learngu/releases/latest">
-    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=Release" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=Release" height="20" alt="Latest Release" />
   </a>
   <a href="https://github.com/korayaclan/learngu/releases">
-    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=Downloads" alt="Total Downloads" />
+    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=Downloads" height="20" alt="Total Downloads" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" height="20" alt="Android 8.0+" />
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=License" alt="License" />
+    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=License" height="20" alt="License" />
   </a>
 </p>
 

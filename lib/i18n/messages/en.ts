@@ -294,7 +294,7 @@ export const en = {
       rateTitle: "How did it go?",
       suggested: "suggested",
       rateKeys: "Enter: suggested · 1–4: choose",
-      continueKey: "Continue (Enter)",
+      continueKey: "Continue",
       spellingNote: (w: string) => `Correct spelling: ${w}`,
       enriching: (n: number) => `Preparing pictures and translations for ${plural(n, "card", "cards")}…`,
     },
@@ -422,7 +422,7 @@ export const en = {
   },
   speak: {
     noDeviceVoice:
-      "This device has no voice for this language, so messages are not read aloud. On Windows: Settings → Time & language → Speech → Add voices.",
+      "This device has no voice for this language, so messages are not read aloud. You can add a voice in device Settings → Accessibility → Text-to-speech.",
     title: "Conversation coach",
     intro: (n: number) => `Pick one of ${n} scenarios. The coach plays the role and corrects every message you send.`,
     groups: "Scenario groups",
@@ -439,8 +439,8 @@ export const en = {
     hintLoading: "Preparing a hint…",
     hint: "💡 I don't know what to say",
     listening: "Listening… speak {L}, press ⏹ when you're done",
-    placeholder: "Type or 🎤 speak in English… (Enter: send, Shift+Enter: new line)",
-    placeholderNoMic: "Type in English… (Enter: send, Shift+Enter: new line)",
+    placeholder: "Type or 🎤 speak in {L}…",
+    placeholderNoMic: "Type in {L}…",
     stopListening: "Stop listening",
     dictate: "Speak to type",
     send: "Send",
@@ -510,7 +510,7 @@ export const en = {
     welcome: "Let's get to know you",
     about: "This test finds your starting level (A1–C1) and your weak topics. Lessons, the conversation coach and cards adapt to the result.",
     bullet1: "30 multiple-choice questions: grammar, vocabulary and 2 short reading texts. The questions get harder as you go.",
-    bullet2: "3 speaking questions: with the microphone or the keyboard, about 1 minute each.",
+    bullet2: "3 speaking questions: by speaking or typing, about 1 minute each.",
     bullet2NoMic: "3 speaking questions: type your answers, about 1 minute each.",
     bullet3: "20–25 minutes in total. If you stop halfway, you continue where you left off.",
     dontGuess: "Don't guess when you don't know: press \"I don't know\" for a more accurate result.",
@@ -555,11 +555,12 @@ export const en = {
   },
   speech: {
     errors: {
-      "not-allowed": "Microphone permission was not given. Allow the microphone from the lock icon in the address bar.",
-      "service-not-allowed": "Speech recognition is turned off in this browser. Use Chrome or Edge.",
+      "not-allowed": "Microphone permission was not given. Allow microphone access in device settings.",
+      "service-not-allowed":
+        "Speech recognition is turned off or unavailable on this device. Check microphone and voice input settings.",
       "audio-capture": "No microphone found.",
       network: "Speech recognition needs an internet connection.",
-      "language-not-supported": "This browser doesn't support {L} speech recognition.",
+      "language-not-supported": "This device doesn't support {L} speech recognition.",
     } as Record<string, string>,
     generic: (code: string) => `Speech recognition error: ${code}`,
   },

@@ -338,7 +338,7 @@ export function TypingCard({
               </button>
             ))}
           </div>
-          <p className="text-muted-foreground text-xs">{t.rateKeys}</p>
+          <p className="text-muted-foreground hidden text-xs sm:block">{t.rateKeys}</p>
         </>
       )}
     </div>
