@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ChevronRight, Languages, Loader2, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
@@ -619,18 +619,101 @@ function MessageBubble({
   tts: TTS;
 }) {
   if (message.role === "assistant") {
-    return (
-      <div className="flex items-end gap-1 self-start">
-        <Bubble role="assistant">{message.content}</Bubble>
-        <SpeakButton text={message.content} tts={tts} className="mb-2" />
-        {message.callId && <RateButtons rating={message.rating} onRate={onRate} />}
-      </div>
-    );
+    return <AssistantMessageBubble message={message} onRate={onRate} tts={tts} />;
   }
   return (
     <div className="flex flex-col items-end gap-1">
       <Bubble role="user">{message.content}</Bubble>
       {message.feedback && <FeedbackBox feedback={message.feedback} onFlag={onFlag} tts={tts} />}
+    </div>
+  );
+}
+
+function AssistantMessageBubble({
+  message,
+  onRate,
+  tts,
+}: {
+  message: Extract<ChatMessage, { role: "assistant" }>;
+  onRate: (rating: "good" | "bad" | null) => void;
+  tts: TTS;
+}) {
+  const m = useT();
+  const t = m.speak;
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [showTr, setShowTr] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [trError, setTrError] = useState<string | null>(null);
+
+  async function toggleTranslate() {
+    if (showTr) {
+      setShowTr(false);
+      return;
+    }
+    if (translation) {
+      setShowTr(true);
+      return;
+    }
+    setShowTr(true);
+    setTranslating(true);
+    setTrError(null);
+    try {
+      const res = await api<{ translationTr: string }>("/api/translate", {
+        method: "POST",
+        body: JSON.stringify({ text: message.content, context: message.content }),
+      });
+      setTranslation(res.translationTr);
+    } catch (e) {
+      setTrError((e as Error).message);
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  return (
+    <div className="flex max-w-[88%] flex-col items-start gap-1.5 self-start">
+      <div className="bg-card ring-foreground/[0.07] rounded-2xl rounded-bl-md px-4 py-2.5 leading-relaxed whitespace-pre-wrap ring-1">
+        <p data-speak>{message.content}</p>
+        {showTr && (
+          <div className="border-border/70 mt-2 border-t pt-2 text-sm">
+            {translating ? (
+              <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+                <Loader2 className="size-3 animate-spin" aria-hidden />
+                {m.selection.translating}
+              </span>
+            ) : trError ? (
+              <p className="text-destructive text-xs">{trError}</p>
+            ) : (
+              <p className="text-muted-foreground">{translation}</p>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2 pl-1">
+        <SpeakButton text={message.content} tts={tts} />
+        <button
+          type="button"
+          onClick={() => void toggleTranslate()}
+          disabled={translating}
+          aria-pressed={showTr}
+          aria-label={showTr ? t.hideTranslation : t.translate}
+          title={showTr ? t.hideTranslation : t.translate}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors",
+            showTr
+              ? "bg-primary/12 text-primary ring-primary/25 ring-1"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {translating ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : (
+            <Languages className="size-3.5" aria-hidden />
+          )}
+          <span>{showTr ? t.hideTranslation : t.translate}</span>
+        </button>
+        {message.callId && <RateButtons rating={message.rating} onRate={onRate} />}
+      </div>
     </div>
   );
 }

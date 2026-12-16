@@ -442,6 +442,8 @@ export const en = {
     typing: "Coach is typing",
     reset: "Reset chat",
     confirmReset: "Delete this conversation and start over?",
+    translate: "Translate",
+    hideTranslation: "Hide translation",
     hintLoading: "Preparing a hint…",
     hint: "💡 I don't know what to say",
     listening: "Listening… speak {L}, press ⏹ when you're done",

@@ -425,6 +425,8 @@ export const tr: Messages = {
     typing: "Koç yazıyor",
     reset: "Sohbeti sıfırla",
     confirmReset: "Bu sohbeti silip sıfırdan başlatmak istiyor musun?",
+    translate: "Çevir",
+    hideTranslation: "Çeviriyi gizle",
     hintLoading: "İpucu hazırlanıyor…",
     hint: "💡 Ne diyeceğimi bilmiyorum",
     listening: "Dinliyorum… {L} konuş, bitince ⏹ bas",

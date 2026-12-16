@@ -194,11 +194,23 @@ export function SelectionSpeaker() {
     }
   }
 
+  const [isCompact, setIsCompact] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+      setIsCompact(coarse || window.innerWidth < 640);
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
   if (!sel) return null;
   const active = tts.speakingText === sel.text;
   const loading = tts.loadingText === sel.text;
   const open = panel?.text === sel.text ? panel : null;
-  // Ekranın alt kısmındaysa panel araç çubuğunun üstünde açılır.
+  // Masaüstünde ekranın alt kısmındaysa panel araç çubuğunun üstünde açılır.
   const above = sel.y > window.innerHeight - 260;
   const panelLeft = Math.min(window.innerWidth - Math.min(PANEL_W, window.innerWidth - 8) - 4, Math.max(4, sel.x + TOOLBAR_W - PANEL_W));
 
@@ -206,6 +218,171 @@ export function SelectionSpeaker() {
     e.preventDefault(); // seçimi bozmadan bas
     pressing.current = true;
   };
+
+  const dismissAll = () => {
+    pressing.current = false;
+    tts.stop();
+    setPanel(null);
+    panelText.current = null;
+    setSel(null);
+    try {
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      // ignore
+    }
+  };
+
+  const translationContent = open && (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-muted-foreground line-clamp-2 italic">“{open.text}”</p>
+        <button
+          type="button"
+          onClick={close}
+          className="text-muted-foreground hover:text-foreground -mt-1 px-1"
+          aria-label={t.closeTranslation}
+        >
+          ✕
+        </button>
+      </div>
+
+      {open.error ? (
+        <p className="text-destructive">{open.error}</p>
+      ) : !open.result ? (
+        <p className="text-muted-foreground animate-pulse">{t.translating}</p>
+      ) : (
+        <>
+          <p className="text-base font-medium">{open.result.translationTr}</p>
+          {open.result.baseForm && open.result.baseForm.toLowerCase() !== open.text.toLowerCase() && (
+            <p className="text-muted-foreground text-xs">
+              {t.baseForm}
+              <span className="text-foreground font-medium">{open.result.baseForm}</span>
+            </p>
+          )}
+          {open.result.noteTr && <p className="text-muted-foreground">{open.result.noteTr}</p>}
+
+          <div className="flex items-center justify-between gap-2 border-t pt-2">
+            {open.result.baseForm || open.text.length <= MAX_CARD_CHARS ? (
+              open.card?.state === "done" ? (
+                <span className="text-xs text-green-700 dark:text-green-400">{open.card.message}</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={addToCards}
+                  disabled={open.card?.state === "adding"}
+                  className="text-primary text-xs font-semibold underline disabled:opacity-50"
+                >
+                  {open.card?.state === "adding" ? t.preparingCard : m.common.addToCards}
+                </button>
+              )
+            ) : (
+              <span />
+            )}
+            {open.result.callId && (
+              <span className="flex">
+                {(
+                  [
+                    { value: "good", icon: "👍", label: t.goodTranslation },
+                    { value: "bad", icon: "👎", label: t.badTranslation },
+                  ] as const
+                ).map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => rate(o.value)}
+                    aria-label={o.label}
+                    aria-pressed={open.rating === o.value}
+                    title={o.label}
+                    className={cn(
+                      "rounded-md px-1 py-0.5 text-xs transition",
+                      open.rating === o.value
+                        ? "bg-muted opacity-100"
+                        : "opacity-30 grayscale hover:opacity-80 hover:grayscale-0",
+                    )}
+                  >
+                    {o.icon}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+          {open.card?.state === "error" && <p className="text-destructive text-xs">{open.card.message}</p>}
+        </>
+      )}
+    </>
+  );
+
+  // Mobilde / dokunmatikte Android seçim tutamaçlarıyla ve sistem kopyala menüsüyle çakışmaması için
+  // araç çubuğu alt gezinti çubuğunun hemen üstünde sabit ve ferah bir kapsül olarak açılır.
+  if (isCompact) {
+    return (
+      <div
+        ref={rootRef}
+        className="pointer-events-none fixed inset-x-0 z-[70] flex flex-col items-center gap-2 px-3 select-none"
+        style={{ bottom: "calc(var(--nav-bottom, 4.75rem) + 0.75rem)" }}
+      >
+        {open && (
+          <div
+            role="dialog"
+            aria-label={t.translation}
+            className="bg-popover text-popover-foreground pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-2xl border p-3.5 text-sm shadow-xl"
+          >
+            {translationContent}
+          </div>
+        )}
+        <div
+          role="toolbar"
+          aria-label={t.selected}
+          className="bg-popover/95 text-popover-foreground ring-foreground/12 pointer-events-auto flex w-full max-w-md items-center gap-2 rounded-full px-3 py-1.5 shadow-lg ring-1 backdrop-blur-md"
+        >
+          <span className="text-muted-foreground min-w-0 flex-1 truncate pl-1 text-xs italic">“{sel.text}”</span>
+          <button
+            type="button"
+            className={cn(
+              "bg-muted/80 hover:bg-muted inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
+              loading && "animate-pulse",
+            )}
+            onPointerDown={pressGuard}
+            onClick={() => {
+              pressing.current = false;
+              if (active || loading) tts.stop();
+              else tts.speak(sel.text, sel.voice);
+            }}
+            aria-label={active ? t.stopReading : t.speakSelection}
+            title={active ? t.stop : t.speakSelected}
+          >
+            <span>{active && !loading ? "⏹" : "🔊"}</span>
+          </button>
+          <button
+            type="button"
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors",
+              open ? "bg-primary text-primary-foreground" : "bg-primary/12 text-primary hover:bg-primary/20",
+            )}
+            onPointerDown={pressGuard}
+            onClick={() => {
+              pressing.current = false;
+              void translate(sel);
+            }}
+            aria-label={t.translateLabel(nativeName)}
+            aria-expanded={Boolean(open)}
+            title={t.translationTitle(nativeName)}
+          >
+            <span lang="en">{native.toUpperCase()}</span>
+          </button>
+          <button
+            type="button"
+            onPointerDown={pressGuard}
+            onClick={dismissAll}
+            className="text-muted-foreground hover:text-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs"
+            aria-label={t.closeTranslation}
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={rootRef}>
@@ -249,7 +426,7 @@ export function SelectionSpeaker() {
           aria-expanded={Boolean(open)}
           title={t.translationTitle(nativeName)}
         >
-          {native.toUpperCase()}
+          <span lang="en">{native.toUpperCase()}</span>
         </button>
       </div>
 
@@ -264,81 +441,7 @@ export function SelectionSpeaker() {
             ...(above ? { bottom: window.innerHeight - sel.y + 6 } : { top: sel.y + BUTTON + 6 }),
           }}
         >
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-muted-foreground line-clamp-2 italic">“{open.text}”</p>
-            <button
-              type="button"
-              onClick={close}
-              className="text-muted-foreground hover:text-foreground -mt-1 px-1"
-              aria-label={t.closeTranslation}
-            >
-              ✕
-            </button>
-          </div>
-
-          {open.error ? (
-            <p className="text-destructive">{open.error}</p>
-          ) : !open.result ? (
-            <p className="text-muted-foreground animate-pulse">{t.translating}</p>
-          ) : (
-            <>
-              <p className="text-base font-medium">{open.result.translationTr}</p>
-              {open.result.baseForm && open.result.baseForm.toLowerCase() !== open.text.toLowerCase() && (
-                <p className="text-muted-foreground text-xs">
-                  {t.baseForm}
-                  <span className="text-foreground font-medium">{open.result.baseForm}</span>
-                </p>
-              )}
-              {open.result.noteTr && <p className="text-muted-foreground">{open.result.noteTr}</p>}
-
-              <div className="flex items-center justify-between gap-2 border-t pt-2">
-                {open.result.baseForm || open.text.length <= MAX_CARD_CHARS ? (
-                  open.card?.state === "done" ? (
-                    <span className="text-xs text-green-700 dark:text-green-400">{open.card.message}</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={addToCards}
-                      disabled={open.card?.state === "adding"}
-                      className="text-xs font-medium underline disabled:opacity-50"
-                    >
-                      {open.card?.state === "adding" ? t.preparingCard : m.common.addToCards}
-                    </button>
-                  )
-                ) : (
-                  <span />
-                )}
-                {open.result.callId && (
-                  <span className="flex">
-                    {(
-                      [
-                        { value: "good", icon: "👍", label: t.goodTranslation },
-                        { value: "bad", icon: "👎", label: t.badTranslation },
-                      ] as const
-                    ).map((o) => (
-                      <button
-                        key={o.value}
-                        type="button"
-                        onClick={() => rate(o.value)}
-                        aria-label={o.label}
-                        aria-pressed={open.rating === o.value}
-                        title={o.label}
-                        className={cn(
-                          "rounded-md px-1 py-0.5 text-xs transition",
-                          open.rating === o.value
-                            ? "bg-muted opacity-100"
-                            : "opacity-30 grayscale hover:opacity-80 hover:grayscale-0",
-                        )}
-                      >
-                        {o.icon}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </div>
-              {open.card?.state === "error" && <p className="text-destructive text-xs">{open.card.message}</p>}
-            </>
-          )}
+          {translationContent}
         </div>
       )}
     </div>
