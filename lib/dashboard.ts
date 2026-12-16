@@ -86,6 +86,16 @@ export async function getToday(now = new Date()) {
   const doneMinutes = active.reduce((n, b) => n + (b.status === "done" ? b.minutes : Math.min(b.minutesDone, b.minutes)), 0);
   const totalMinutesToday = sessions.reduce((n, s) => n + s.minutes, 0);
 
+  const hasDueCard = Boolean(queue.card);
+  const next =
+    queue.totalCards === 0
+      ? (active.find((b) => b.key === "speaking" && b.status !== "done") ??
+        active.find((b) => b.key !== "vocab" && b.status !== "done") ??
+        null)
+      : !hasDueCard
+        ? (active.find((b) => b.key !== "vocab" && b.status !== "done") ?? null)
+        : (active.find((b) => b.status !== "done") ?? null);
+
   return {
     date: now.toISOString(),
     level: profile.cefrLevel,
@@ -94,7 +104,7 @@ export async function getToday(now = new Date()) {
     placementDone: profile.placementDone,
     streak,
     blocks,
-    next: active.find((b) => b.status !== "done") ?? null,
+    next,
     plannedMinutes,
     doneMinutes,
     remainingMinutes: Math.max(0, plannedMinutes - doneMinutes),

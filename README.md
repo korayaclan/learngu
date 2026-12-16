@@ -12,10 +12,31 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/korayaclan/learngu/releases/latest"><b>⬇️ Download Android APK (Learngu CE)</b></a> ·
-  <a href="https://github.com/korayaclan/learngu/issues"><b>🐛 Report Android Issue</b></a> ·
-  <a href="#-installation--setup">📲 Install</a> ·
-  <a href="https://github.com/berke-turk/learngu">💻 Desktop Edition</a>
+  <a href="https://github.com/korayaclan/learngu/releases/latest">
+    <img src="https://img.shields.io/badge/Download_APK-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (Learngu CE)" />
+  </a>
+  <a href="https://github.com/korayaclan/learngu/issues">
+    <img src="https://img.shields.io/badge/Report_Issue-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" alt="Report Android Issue" />
+  </a>
+  <a href="#-installation--setup">
+    <img src="https://img.shields.io/badge/Install_Guide-Quick_Start-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Install Guide" />
+  </a>
+  <a href="https://github.com/berke-turk/learngu">
+    <img src="https://img.shields.io/badge/Desktop_Edition-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" alt="Desktop Edition" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/korayaclan/learngu/releases/latest">
+    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=Release" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/korayaclan/learngu/releases">
+    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=Downloads" alt="Total Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=License" alt="License" />
+  </a>
 </p>
 
 <p align="center">
@@ -58,7 +79,7 @@ Open the app and continue right where you left off. Track your daily progress ri
 
 ## 📲 Installation & Setup
 
-1. **Download the APK:** Get the latest signed `Learngu-CE-*-android.apk` (~1.7 MB, Android 8.0+) from [**GitHub Releases**](https://github.com/korayaclan/learngu/releases/latest).
+1. **Download the APK:** Get the latest signed `Learngu-CE-*-android.apk` (~2.2 MB, Android 8.0+) from [**GitHub Releases**](https://github.com/korayaclan/learngu/releases/latest).
 2. **Install on Android:** Open the downloaded `.apk` file and allow installing from your browser/files app if prompted.
 3. **Start Studying Immediately (Offline or with AI):**
    - **Offline mode (no API key needed):** Flashcards (`word = meaning`), Placement Test, Progress tracking, and the Cyrillic Alphabet course work right out of the box without any API key.

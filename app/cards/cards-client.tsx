@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Loader2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Loader2, MessageCircle, X } from "lucide-react";
 import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
@@ -560,16 +560,39 @@ function EmptyState({ queue }: { queue: QueueDTO }) {
   const intl = useIntlLocale();
   if (queue.totalCards === 0) {
     return (
-      <Card>
-        <CardContent className="flex flex-col gap-2 py-8 text-center">
-          <p className="text-lg font-medium">{t.emptyTitle}</p>
-          <p className="text-muted-foreground text-sm">
-            {t.emptyBefore}
-            <Link href="/speak" className="underline">
-              {t.emptyLink}
+      <Card className="border-primary/25 bg-gradient-to-b from-primary/[0.06] to-card dark:from-primary/15 dark:to-card">
+        <CardContent className="flex flex-col items-center gap-3.5 py-7 text-center">
+          <div className="bg-primary/15 text-primary ring-primary/20 flex size-12 items-center justify-center rounded-2xl ring-1">
+            <MessageCircle className="size-6" aria-hidden />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-lg font-bold">{t.emptyTitle}</p>
+            <p className="text-muted-foreground max-w-sm text-sm leading-relaxed">{t.emptyDesc}</p>
+          </div>
+          <div className="flex w-full flex-wrap items-center justify-center gap-2.5 pt-1">
+            <Link
+              href="/speak"
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-auto min-h-11 rounded-full px-5 py-2.5 shadow-[0_8px_20px_-8px_oklch(0.5_0.235_283/0.65)]",
+              )}
+            >
+              <MessageCircle className="size-4 shrink-0" aria-hidden />
+              <span>{t.emptyStartSpeaking}</span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden />
             </Link>
-            {t.emptyAfter}
-          </p>
+            <Link
+              href="/read"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                "border-primary/25 bg-background/80 h-auto min-h-11 rounded-full px-4 py-2.5",
+              )}
+            >
+              <BookOpen className="text-primary size-4 shrink-0" aria-hidden />
+              <span>{t.emptyStartReading}</span>
+            </Link>
+          </div>
+          <p className="text-muted-foreground/80 pt-0.5 text-xs">{t.emptyManualTip}</p>
         </CardContent>
       </Card>
     );

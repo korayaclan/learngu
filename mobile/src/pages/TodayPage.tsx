@@ -154,7 +154,11 @@ export function TodayPage() {
                   )}
                 >
                   <BlockIcon block={t.next.key} className="size-4 shrink-0" />
-                  <span>{m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}</span>
+                  <span>
+                    {(t.doneMinutes === 0 ? m.today.startWith : m.today.continueWith)(
+                      m.blocks[t.next.key as keyof Messages["blocks"]],
+                    )}
+                  </span>
                 </Link>
               ) : (
                 <p className="text-sm">{m.today.blocksDone}</p>

@@ -12,10 +12,31 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/korayaclan/learngu/releases/latest"><b>⬇️ Android APK İndir (Learngu CE)</b></a> ·
-  <a href="https://github.com/korayaclan/learngu/issues"><b>🐛 Android Sorunu Bildir</b></a> ·
-  <a href="#-kurulum-ve-ilk-ayar">📲 Kurulum</a> ·
-  <a href="https://github.com/berke-turk/learngu">💻 Masaüstü Sürüm</a>
+  <a href="https://github.com/korayaclan/learngu/releases/latest">
+    <img src="https://img.shields.io/badge/Android_APK_%C4%B0ndir-Learngu_CE-7C3AED?style=for-the-badge&logo=android&logoColor=white" alt="Android APK İndir (Learngu CE)" />
+  </a>
+  <a href="https://github.com/korayaclan/learngu/issues">
+    <img src="https://img.shields.io/badge/Sorun_Bildir-Android-EF4444?style=for-the-badge&logo=github&logoColor=white" alt="Android Sorunu Bildir" />
+  </a>
+  <a href="#-kurulum-ve-ilk-ayar">
+    <img src="https://img.shields.io/badge/Kurulum-H%C4%B1zl%C4%B1_Ba%C5%9Flang%C4%B1%C3%A7-0EA5E9?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Kurulum Rehberi" />
+  </a>
+  <a href="https://github.com/berke-turk/learngu">
+    <img src="https://img.shields.io/badge/Masa%C3%BCst%C3%BC_S%C3%BCr%C3%BCm-berke--turk-10B981?style=for-the-badge&logo=github&logoColor=white" alt="Masaüstü Sürüm" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/korayaclan/learngu/releases/latest">
+    <img src="https://img.shields.io/github/v/release/korayaclan/learngu?style=flat-square&color=7C3AED&label=S%C3%BCr%C3%BCm" alt="Son Sürüm" />
+  </a>
+  <a href="https://github.com/korayaclan/learngu/releases">
+    <img src="https://img.shields.io/github/downloads/korayaclan/learngu/total?style=flat-square&color=10B981&label=%C4%B0ndirme" alt="Toplam İndirme" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/korayaclan/learngu?style=flat-square&color=0EA5E9&label=Lisans" alt="Lisans" />
+  </a>
 </p>
 
 <p align="center">
@@ -58,7 +79,7 @@ Uygulamayı açtığında günün hazır: ilerleme halkası, günlük seri ve CE
 
 ## 📲 Kurulum ve İlk Ayar
 
-1. **APK'yı İndir:** [**Releases**](https://github.com/korayaclan/learngu/releases/latest) sayfasından güncel imzalı `Learngu-CE-*-android.apk` dosyasını (~1.7 MB, Android 8.0+) indir.
+1. **APK'yı İndir:** [**Releases**](https://github.com/korayaclan/learngu/releases/latest) sayfasından güncel imzalı `Learngu-CE-*-android.apk` dosyasını (~2.2 MB, Android 8.0+) indir.
 2. **Telefona Kur:** İndirdiğin `.apk` dosyasına dokun; gerekirse tarayıcı/dosya yöneticisi için *"Bilinmeyen uygulamaları yükle"* iznini ver.
 3. **Hemen Başla (Çevrimdışı veya API ile):**
    - **Çevrimdışı mod (API gerekmez):** Kelime kartları (`kelime = anlam`), Seviye Testi, İlerleme ve Kiril alfabesi API anahtarı olmadan doğrudan çalışır.
