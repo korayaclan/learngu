@@ -83,7 +83,7 @@ Open the app and continue right where you left off. Track your daily progress ri
 2. **Install on Android:** Open the downloaded `.apk` file and allow installing from your browser/files app if prompted.
 3. **Start Studying Immediately (Offline or with AI):**
    - **Offline mode (no API key needed):** Flashcards (`word = meaning`), Placement Test, Progress tracking, and the Cyrillic Alphabet course work right out of the box without any API key.
-   - **AI-powered mode:** Open **Settings → API** and add your own API key from **Google Gemini**, **Groq**, **OpenRouter**, **Anthropic Claude**, **OpenAI**, or any OpenAI-compatible endpoint.
+   - **AI-powered mode:** Open **Settings → API** and add your own API key from **Groq** *(recommended — free &amp; ultra fast)*, **Google Gemini**, **OpenRouter**, **Anthropic Claude**, **OpenAI**, or any OpenAI-compatible endpoint.
 4. **Stay Up to Date:** When a new version is released, tap **Update** in the compact banner at the top of the app — your data and keys are preserved seamlessly.
 
 ---

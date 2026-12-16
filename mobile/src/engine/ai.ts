@@ -153,7 +153,7 @@ function extractApiErrorMessage(data: unknown, fallbackText: string, status: num
 
 function alternativeProvidersText(currentProvider: string): string {
   const cur = currentProvider.toLowerCase();
-  const alts = ["Gemini", "Groq", "OpenRouter"].filter((name) => !cur.includes(name.toLowerCase()));
+  const alts = ["Groq", "Gemini", "OpenRouter"].filter((name) => !cur.includes(name.toLowerCase()));
   return alts.slice(0, 2).join(" veya ");
 }
 
@@ -259,12 +259,13 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>;
   const official = cfg.baseUrl.includes("api.openai.com");
   const isGemini = cfg.baseUrl.includes("generativelanguage.googleapis.com");
+  const isGroq = cfg.baseUrl.includes("api.groq.com");
   const url = `${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const headers: Record<string, string> = {};
   if (cfg.key) headers.Authorization = `Bearer ${cfg.key}`;
   if (cfg.baseUrl.includes("openrouter.ai")) {
-    headers["HTTP-Referer"] = "https://github.com/berke-turk/learngu";
-    headers["X-Title"] = "Learngu Android";
+    headers["HTTP-Referer"] = "https://github.com/korayaclan/learngu";
+    headers["X-Title"] = "Learngu CE Android";
   }
 
   // Hızlı görevlerde (kart ekleme, çeviri, denetçi) Gemini'de otomatik flash-lite kullan
@@ -274,18 +275,22 @@ async function callOpenAICompat<S extends z.ZodType>(opts: {
       : cfg.model;
 
   // Düşünmeli modellerde gereksiz uzun akıl yürütmeyi kıs
-  // (kart/çeviri ve canlı sohbet cevabı: Gemini'de "none" ile anlık yanıt; ders/seviye testi: "low")
+  // (kart/çeviri ve canlı sohbet: Gemini & Groq Qwen'de "none", OpenAI & Groq GPT-OSS'de "low")
   const isLiveChat = opts.task === "coach.reply";
+  const isGroqQwen = isGroq && primaryModel.startsWith("qwen/");
+  const isGroqGptOss = isGroq && primaryModel.startsWith("openai/gpt-oss");
   const desiredReasoning: "none" | "low" | null =
-    isGemini || official
+    isGemini || isGroqQwen
       ? opts.tier === "fast" || isLiveChat
-        ? isGemini
-          ? "none"
-          : "low"
+        ? "none"
         : opts.effort === "high"
           ? null
           : "low"
-      : null;
+      : official || isGroqGptOss
+        ? opts.effort === "high"
+          ? null
+          : "low"
+        : null;
 
   const tokenLimit =
     opts.tier === "fast"

@@ -83,7 +83,7 @@ Uygulamayı açtığında günün hazır: ilerleme halkası, günlük seri ve CE
 2. **Telefona Kur:** İndirdiğin `.apk` dosyasına dokun; gerekirse tarayıcı/dosya yöneticisi için *"Bilinmeyen uygulamaları yükle"* iznini ver.
 3. **Hemen Başla (Çevrimdışı veya API ile):**
    - **Çevrimdışı mod (API gerekmez):** Kelime kartları (`kelime = anlam`), Seviye Testi, İlerleme ve Kiril alfabesi API anahtarı olmadan doğrudan çalışır.
-   - **Yapay zekâ destekli mod:** **Ayarlar → API** bölümünden kendi anahtarını ekle (**Google Gemini**, **Groq**, **OpenRouter**, **Anthropic Claude**, **OpenAI** veya OpenAI-uyumlu herhangi bir servis).
+   - **Yapay zekâ destekli mod:** **Ayarlar → API** bölümünden kendi anahtarını ekle (**Groq** *(önerilen — ücretsiz ve çok hızlı)*, **Google Gemini**, **OpenRouter**, **Anthropic Claude**, **OpenAI** veya OpenAI-uyumlu herhangi bir servis).
 4. **Uygulama İçi Güncelleme:** Yeni sürüm yayınlandığında üstteki ince bildirim şeridinden **Güncelle** butonuna dokunarak verilerin korunarak doğrudan yükseltebilirsin.
 
 ---

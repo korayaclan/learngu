@@ -31,6 +31,17 @@ export type PresetConfig = {
 };
 
 export const MOBILE_AI_PRESETS: Record<MobileOpenAIPreset, PresetConfig> = {
+  groq: {
+    label: "Groq",
+    shortLabel: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "qwen/qwen3.8-27b",
+    models: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    keyUrl: "console.groq.com/keys",
+    freeTier: true,
+    badgeTr: "Önerilen · Ücretsiz · Çok hızlı",
+    badgeEn: "Recommended · Free · Ultra fast",
+  },
   gemini: {
     label: "Gemini (Google)",
     shortLabel: "Gemini",
@@ -47,22 +58,11 @@ export const MOBILE_AI_PRESETS: Record<MobileOpenAIPreset, PresetConfig> = {
     shortLabel: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
     model: "openrouter/free",
-    models: ["openrouter/free", "google/gemini-3.8-flash", "deepseek/deepseek-v4.1-flash"],
+    models: ["openrouter/free", "google/gemma-4-31b-it:free"],
     keyUrl: "openrouter.ai/keys",
     freeTier: true,
-    badgeTr: "Ücretsiz router",
-    badgeEn: "Free router",
-  },
-  groq: {
-    label: "Groq",
-    shortLabel: "Groq",
-    baseUrl: "https://api.groq.com/openai/v1",
-    model: "llama-3.3-70b-versatile",
-    models: ["llama-3.3-70b-versatile", "meta-llama/llama-4-scout-17b-16e-instruct"],
-    keyUrl: "console.groq.com/keys",
-    freeTier: true,
-    badgeTr: "Ücretsiz · Çok hızlı",
-    badgeEn: "Free · Ultra fast",
+    badgeTr: "Ücretsiz · Otomatik yönlendirici",
+    badgeEn: "Free · Auto free router",
   },
   openai: {
     label: "ChatGPT (OpenAI)",
@@ -105,8 +105,8 @@ export const MOBILE_AI_PRESETS: Record<MobileOpenAIPreset, PresetConfig> = {
     models: [],
     keyUrl: "",
     freeTier: false,
-    badgeTr: "GitHub Models / Cerebras / Ollama",
-    badgeEn: "GitHub Models / Cerebras / Ollama",
+    badgeTr: "Cerebras / Cloudflare / Ollama",
+    badgeEn: "Cerebras / Cloudflare / Ollama",
   },
 };
 
@@ -235,15 +235,24 @@ export function aiProviderSetting(): "local" | "anthropic" | "openai" {
   return "openai";
 }
 
+const RETIRED_GROQ_MODELS = new Set([
+  "llama-3.3-70b-versatile",
+  "llama-3.1-8b-instant",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
+  "qwen/qwen3-32b",
+]);
+
 export function openAISettings() {
   const s = readSettings();
   const preset: MobileOpenAIPreset =
-    s.openaiPreset && s.openaiPreset in MOBILE_AI_PRESETS ? s.openaiPreset : "gemini";
+    s.openaiPreset && s.openaiPreset in MOBILE_AI_PRESETS ? s.openaiPreset : "groq";
   const presetDef = MOBILE_AI_PRESETS[preset];
+  const rawModel = s.openaiModel || presetDef.model || "";
+  const model = preset === "groq" && RETIRED_GROQ_MODELS.has(rawModel) ? presetDef.model : rawModel;
   return {
     preset,
     baseUrl: s.openaiBaseUrl || presetDef.baseUrl || "",
-    model: s.openaiModel || presetDef.model || "",
+    model,
     key: s.openaiKey || "",
   };
 }

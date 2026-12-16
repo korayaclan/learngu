@@ -38,9 +38,9 @@ type MobileSetupState = {
 type ProviderTab = MobileOpenAIPreset | "anthropic";
 
 const PROVIDER_ORDER: ProviderTab[] = [
+  "groq",
   "gemini",
   "openrouter",
-  "groq",
   "openai",
   "anthropic",
   "deepseek",
@@ -64,9 +64,9 @@ export function SetupPage() {
   }, [searchParams]);
 
   const [state, setState] = useState<MobileSetupState | null>(null);
-  const [tab, setTab] = useState<ProviderTab>("gemini");
-  const [model, setModel] = useState<string>(MOBILE_AI_PRESETS.gemini.model);
-  const [baseUrl, setBaseUrl] = useState<string>(MOBILE_AI_PRESETS.gemini.baseUrl);
+  const [tab, setTab] = useState<ProviderTab>("groq");
+  const [model, setModel] = useState<string>(MOBILE_AI_PRESETS.groq.model);
+  const [baseUrl, setBaseUrl] = useState<string>(MOBILE_AI_PRESETS.groq.baseUrl);
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -94,7 +94,7 @@ export function SetupPage() {
         setTab("anthropic");
         setModel(s.anthropicModel || ANTHROPIC_MODELS.smart);
       } else {
-        const preset = s.api.preset in MOBILE_AI_PRESETS ? s.api.preset : "gemini";
+        const preset = s.api.preset in MOBILE_AI_PRESETS ? s.api.preset : "groq";
         setTab(preset);
         setModel(s.api.model || MOBILE_AI_PRESETS[preset].model);
         setBaseUrl(s.api.baseUrl || MOBILE_AI_PRESETS[preset].baseUrl);
@@ -362,8 +362,8 @@ export function SetupPage() {
             <h2 className="font-semibold">🤖 {isTr ? "Yapay Zekâ Sağlayıcısı (Aralık 2026)" : "AI Provider (Dec 2026)"}</h2>
             <p className="text-muted-foreground text-xs">
               {isTr
-                ? "Anahtarın yalnızca telefonunda saklanır. Ücretsiz başlamak için Gemini, OpenRouter veya Groq önerilir."
-                : "Your key stays on your phone. Gemini, OpenRouter or Groq are recommended for free tiers."}
+                ? "Anahtarın yalnızca telefonunda saklanır. Ücretsiz ve en hızlı başlangıç için Groq (Qwen 3.8) önerilir; alternatif olarak Gemini veya OpenRouter seçebilirsin."
+                : "Your key stays on your phone. Groq (Qwen 3.8) is recommended for the fastest free tier; Gemini and OpenRouter are also free alternatives."}
             </p>
           </div>
 
@@ -371,6 +371,7 @@ export function SetupPage() {
             {PROVIDER_ORDER.map((id) => {
               const label = id === "anthropic" ? "Claude (Anthropic)" : MOBILE_AI_PRESETS[id].label;
               const isFree = id !== "anthropic" && MOBILE_AI_PRESETS[id].freeTier;
+              const isRecommended = id === "groq";
               return (
                 <Button
                   key={id}
@@ -380,7 +381,13 @@ export function SetupPage() {
                   onClick={() => selectTab(id)}
                 >
                   {label}
-                  {isFree && <span className="ml-1 text-[10px] opacity-75">★</span>}
+                  {isRecommended ? (
+                    <span className="ml-1.5 rounded-full bg-current/15 px-1.5 py-0.2 text-[10px] font-semibold">
+                      {isTr ? "Önerilen" : "Best"}
+                    </span>
+                  ) : isFree ? (
+                    <span className="ml-1 text-[10px] opacity-75">★</span>
+                  ) : null}
                 </Button>
               );
             })}
@@ -396,7 +403,7 @@ export function SetupPage() {
                   id="ai-baseurl"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="https://models.github.ai/inference · https://api.cerebras.ai/v1"
+                  placeholder="https://api.cerebras.ai/v1 · http://192.168.1.10:11434/v1"
                   spellCheck={false}
                 />
               </div>
