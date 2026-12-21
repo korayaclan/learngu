@@ -20,7 +20,7 @@ import { activeProviderLabel, needsSetup } from "../engine/settings";
 import { useSpeechRecognition } from "../hooks/use-speech-recognition";
 import { useSpeechSynthesis } from "../hooks/use-speech-synthesis";
 
-type LivePhase = "idle" | "listening" | "thinking" | "speaking";
+type LivePhase = "idle" | "listening" | "ready" | "thinking" | "speaking";
 type TopicId = "free" | "cafe" | "travel" | "job";
 type LiveTurn = { id: number; role: "user" | "assistant"; text: string; translation?: string };
 
@@ -57,6 +57,8 @@ export function LivePage() {
   const levelRef = useRef<string>(level);
   const pendingTranscriptRef = useRef("");
   const sentThisListenRef = useRef(false);
+  const silenceTimerRef = useRef<number | null>(null);
+  const autoRetryRef = useRef(0);
   const listEndRef = useRef<HTMLDivElement | null>(null);
 
   turnsRef.current = turns;
@@ -94,62 +96,105 @@ export function LivePage() {
   const startListeningRef = useRef<() => void>(() => {});
   const sendTurnRef = useRef<(text: string) => Promise<void>>(async () => {});
 
-  const stt = useSpeechRecognition(
-    useCallback((finalText: string, interim: string) => {
-      if (!activeRef.current) return;
-      const cleanFinal = finalText.trim();
-      const cleanInterim = interim.trim();
-      if (cleanFinal) {
-        pendingTranscriptRef.current = cleanFinal;
-        setInterimText(cleanFinal);
-        if (!sentThisListenRef.current) {
-          sentThisListenRef.current = true;
-          void sendTurnRef.current(cleanFinal);
-        }
-      } else if (cleanInterim) {
-        pendingTranscriptRef.current = cleanInterim;
-        setInterimText(cleanInterim);
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleSilenceSend = useCallback(() => {
+    clearSilenceTimer();
+    silenceTimerRef.current = window.setTimeout(() => {
+      if (!activeRef.current || sentThisListenRef.current) return;
+      const text = pendingTranscriptRef.current.trim();
+      if (text) {
+        sentThisListenRef.current = true;
+        void sendTurnRef.current(text);
       }
-    }, []),
+    }, 1500);
+  }, [clearSilenceTimer]);
+
+  const stt = useSpeechRecognition(
+    useCallback(
+      (finalText: string, interim: string) => {
+        if (!activeRef.current) return;
+        const cleanFinal = finalText.trim();
+        const cleanInterim = interim.trim();
+        if (cleanFinal) {
+          clearSilenceTimer();
+          autoRetryRef.current = 0;
+          pendingTranscriptRef.current = cleanFinal;
+          setInterimText(cleanFinal);
+          if (!sentThisListenRef.current) {
+            sentThisListenRef.current = true;
+            void sendTurnRef.current(cleanFinal);
+          }
+        } else if (cleanInterim) {
+          autoRetryRef.current = 0;
+          pendingTranscriptRef.current = cleanInterim;
+          setInterimText(cleanInterim);
+          // Kullanıcı konuşmayı bitirip 1.5 sn susarsa stopped olayını beklemeden otomatik gönder
+          scheduleSilenceSend();
+        }
+      },
+      [clearSilenceTimer, scheduleSilenceSend],
+    ),
   );
 
-  // STT doğal olarak durduysa ve elimizde henüz gönderilmemiş metin varsa gönder
+  // STT doğal olarak durduysa: metin varsa gönder, yoksa 1 kez yeniden açmayı dene, yine olmazsa 'ready' (beklemede) göster
   const prevListeningRef = useRef(false);
   useEffect(() => {
     if (prevListeningRef.current && !stt.listening && activeRef.current && phase === "listening") {
+      clearSilenceTimer();
       const text = pendingTranscriptRef.current.trim();
       if (text && !sentThisListenRef.current) {
         sentThisListenRef.current = true;
         void sendTurnRef.current(text);
+      } else if (!sentThisListenRef.current) {
+        if (autoRetryRef.current < 1) {
+          autoRetryRef.current += 1;
+          const runId = runIdRef.current;
+          window.setTimeout(() => {
+            if (activeRef.current && runId === runIdRef.current) {
+              startListeningRef.current();
+            }
+          }, 350);
+        } else {
+          // Mikrofon gerçekten kapandı: kullanıcıya yalan yeşil ekran gösterme
+          setPhase("ready");
+        }
       }
     }
     prevListeningRef.current = stt.listening;
-  }, [stt.listening, phase]);
+  }, [stt.listening, phase, clearSilenceTimer]);
 
   const beginListening = useCallback(() => {
     if (!activeRef.current) return;
+    clearSilenceTimer();
     pendingTranscriptRef.current = "";
     sentThisListenRef.current = false;
     setInterimText("");
     setError(null);
     setPhase("listening");
     void stt.start();
-  }, [stt]);
+  }, [stt, clearSilenceTimer]);
 
   startListeningRef.current = beginListening;
 
   const speakAndThenListen = useCallback(
     async (text: string, runId: number) => {
       if (!activeRef.current || runId !== runIdRef.current) return;
+      autoRetryRef.current = 0;
       setPhase("speaking");
       await tts.speak(text);
       if (!activeRef.current || runId !== runIdRef.current) return;
-      // Hoparlörden gelen son yankının mikrofona kaçmaması için kısa bekleme
+      // Android AudioFocus'un temiz bırakılması ve yankı kaçmaması için kısa bekleme
       window.setTimeout(() => {
         if (activeRef.current && runId === runIdRef.current) {
           startListeningRef.current();
         }
-      }, 280);
+      }, 450);
     },
     [tts],
   );
@@ -208,18 +253,20 @@ export function LivePage() {
   const endCall = useCallback(() => {
     activeRef.current = false;
     runIdRef.current += 1;
+    clearSilenceTimer();
     stt.stop();
     tts.stop();
     setInterimText("");
     setPhase("idle");
-  }, [stt, tts]);
+  }, [stt, tts, clearSilenceTimer]);
 
   useEffect(() => {
     return () => {
       activeRef.current = false;
       runIdRef.current += 1;
+      clearSilenceTimer();
     };
-  }, []);
+  }, [clearSilenceTimer]);
 
   const startCall = useCallback(() => {
     if (needsSetup()) {
@@ -231,6 +278,7 @@ export function LivePage() {
       return;
     }
     activeRef.current = true;
+    autoRetryRef.current = 0;
     const runId = ++runIdRef.current;
     setTurns([]);
     setInterimText("");
@@ -243,6 +291,11 @@ export function LivePage() {
       startCall();
       return;
     }
+    if (phase === "ready") {
+      autoRetryRef.current = 0;
+      beginListening();
+      return;
+    }
     if (phase === "speaking") {
       // Söz kesme: AI'yı sustur ve hemen dinlemeye geç
       runIdRef.current += 1;
@@ -253,17 +306,18 @@ export function LivePage() {
     if (phase === "listening") {
       const text = pendingTranscriptRef.current.trim();
       if (text && !sentThisListenRef.current) {
+        clearSilenceTimer();
         sentThisListenRef.current = true;
         void sendTurnRef.current(text);
       } else {
+        autoRetryRef.current = 0;
         stt.stop();
-        // Yeniden dinlemeyi açmak için beklemeden tekrar başlat
         window.setTimeout(() => {
           if (activeRef.current) beginListening();
-        }, 120);
+        }, 180);
       }
     }
-  }, [phase, startCall, tts, beginListening, stt]);
+  }, [phase, startCall, tts, beginListening, stt, clearSilenceTimer]);
 
   const handleTranslateLast = useCallback(async () => {
     const last = [...turns].reverse().find((t) => t.role === "assistant");
@@ -286,23 +340,32 @@ export function LivePage() {
 
   const lastAssistant = [...turns].reverse().find((t) => t.role === "assistant");
   const isCallActive = phase !== "idle";
+  const isActuallyListening = phase === "listening" && stt.listening;
 
   const statusText =
     phase === "listening"
-      ? isTr
-        ? "Dinliyorum… Konuşabilirsin"
-        : "Listening… Go ahead"
-      : phase === "thinking"
+      ? stt.listening
         ? isTr
-          ? "Düşünüyorum…"
-          : "Thinking…"
-        : phase === "speaking"
+          ? "Dinliyorum… Konuşabilirsin"
+          : "Listening… Go ahead"
+        : isTr
+          ? "Mikrofon açılıyor…"
+          : "Opening microphone…"
+      : phase === "ready"
+        ? isTr
+          ? "Beklemede · Konuşmak için dokun"
+          : "Paused · Tap to speak"
+        : phase === "thinking"
           ? isTr
-            ? "Konuşuyorum… (sözünü kesmek için dokun)"
-            : "Speaking… (tap to interrupt)"
-          : isTr
-            ? "Başlamak için dokun"
-            : "Tap to start";
+            ? "Düşünüyorum…"
+            : "Thinking…"
+          : phase === "speaking"
+            ? isTr
+              ? "Konuşuyorum… (sözünü kesmek için dokun)"
+              : "Speaking… (tap to interrupt)"
+            : isTr
+              ? "Başlamak için dokun"
+              : "Tap to start";
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 pb-[calc(var(--nav-bottom,5.5rem)+1rem)] sm:p-6">
@@ -418,8 +481,13 @@ export function LivePage() {
               className={cn(
                 "relative flex size-36 items-center justify-center rounded-full shadow-xl transition-all duration-300 active:scale-95",
                 phase === "idle" && "bg-primary text-primary-foreground shadow-primary/30",
-                phase === "listening" &&
+                isActuallyListening &&
                   "bg-emerald-500 text-white shadow-emerald-500/40 ring-8 ring-emerald-500/20 animate-pulse",
+                phase === "listening" &&
+                  !stt.listening &&
+                  "bg-emerald-600/80 text-white shadow-emerald-500/20",
+                phase === "ready" &&
+                  "bg-muted text-foreground ring-4 ring-foreground/15 shadow-sm",
                 phase === "thinking" && "bg-amber-500 text-white shadow-amber-500/35",
                 phase === "speaking" &&
                   "bg-primary text-primary-foreground shadow-primary/45 ring-8 ring-primary/25",
@@ -427,6 +495,7 @@ export function LivePage() {
             >
               {phase === "idle" && <Mic className="size-12" />}
               {phase === "listening" && <Mic className="size-12" />}
+              {phase === "ready" && <Mic className="size-12 opacity-75" />}
               {phase === "thinking" && <Loader2 className="size-12 animate-spin" />}
               {phase === "speaking" && <Volume2 className="size-12" />}
             </button>
