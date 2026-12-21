@@ -118,7 +118,7 @@ export function LivePage() {
   const stt = useSpeechRecognition(
     useCallback(
       (finalText: string, interim: string) => {
-        if (!activeRef.current) return;
+        if (!activeRef.current || sentThisListenRef.current) return;
         const cleanFinal = finalText.trim();
         const cleanInterim = interim.trim();
         if (cleanFinal) {
@@ -472,74 +472,128 @@ export function LivePage() {
             </div>
           )}
 
-          {/* Merkez canlı konuşma küresi */}
-          <section className="flex flex-col items-center justify-center gap-4 py-4">
-            <button
-              type="button"
-              onClick={handleOrbTap}
-              aria-label={statusText}
-              className={cn(
-                "relative flex size-36 items-center justify-center rounded-full shadow-xl transition-all duration-300 active:scale-95",
-                phase === "idle" && "bg-primary text-primary-foreground shadow-primary/30",
-                isActuallyListening &&
-                  "bg-emerald-500 text-white shadow-emerald-500/40 ring-8 ring-emerald-500/20 animate-pulse",
-                phase === "listening" &&
-                  !stt.listening &&
-                  "bg-emerald-600/80 text-white shadow-emerald-500/20",
-                phase === "ready" &&
-                  "bg-muted text-foreground ring-4 ring-foreground/15 shadow-sm",
-                phase === "thinking" && "bg-amber-500 text-white shadow-amber-500/35",
-                phase === "speaking" &&
-                  "bg-primary text-primary-foreground shadow-primary/45 ring-8 ring-primary/25",
-              )}
-            >
-              {phase === "idle" && <Mic className="size-12" />}
-              {phase === "listening" && <Mic className="size-12" />}
-              {phase === "ready" && <Mic className="size-12 opacity-75" />}
-              {phase === "thinking" && <Loader2 className="size-12 animate-spin" />}
-              {phase === "speaking" && <Volume2 className="size-12" />}
-            </button>
+          {/* Üst/orta canlı altyazı ve sohbet akışı */}
+          <section className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto">
+            {showCaptions && (turns.length > 0 || (phase === "listening" && interimText)) ? (
+              <div className="bg-card/65 ring-foreground/10 flex max-h-full flex-col gap-2.5 overflow-y-auto rounded-3xl p-3.5 ring-1">
+                {turns.map((t) => (
+                  <div
+                    key={t.id}
+                    className={cn(
+                      "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                      t.role === "user"
+                        ? "bg-primary text-primary-foreground self-end"
+                        : "bg-muted text-foreground self-start",
+                    )}
+                  >
+                    <p>{t.text}</p>
+                    {t.translation && (
+                      <p className="text-muted-foreground mt-1 border-t border-current/10 pt-1 text-xs">
+                        {t.translation}
+                      </p>
+                    )}
+                  </div>
+                ))}
+                {phase === "listening" && interimText && (
+                  <div className="bg-primary/20 text-foreground max-w-[88%] self-end rounded-2xl px-3.5 py-2 text-sm italic">
+                    {interimText}
+                  </div>
+                )}
+                <div ref={listEndRef} />
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 text-center">
+                <p className="text-muted-foreground max-w-xs text-sm">
+                  {!isCallActive
+                    ? isTr
+                      ? "Bir konu ve seviye seçip alttaki mikrofona dokun. Yazmadan karşılıklı sesli konuşabilirsin."
+                      : "Pick a topic and level, then tap the microphone below for a hands-free voice chat."
+                    : !showCaptions
+                      ? isTr
+                        ? "Altyazı kapalı. Sadece sesli pratik yapıyorsun."
+                        : "Captions are off. Voice-only practice mode."
+                      : ""}
+                </p>
+              </div>
+            )}
+          </section>
 
-            <p className="text-center text-sm font-semibold">{statusText}</p>
+          {/* Alt mikrofon ve kontrol dock'u (tek elle başparmak dostu) */}
+          <section className="bg-card/85 ring-foreground/10 mt-auto flex flex-col items-center gap-3 rounded-3xl px-4 py-4 shadow-sm ring-1 backdrop-blur-md">
+            <p className="text-center text-xs font-semibold text-foreground/85">{statusText}</p>
 
-            {/* Alt kontrol düğmeleri */}
-            <div className="flex items-center gap-2.5">
+            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-3">
+              {/* Sol: Altyazı + Çevir */}
+              <div className="flex items-center justify-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCaptions((v) => !v)}
+                  aria-label={isTr ? "Altyazı" : "Captions"}
+                  className={cn(
+                    "inline-flex h-11 min-w-[3.4rem] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[10px] font-semibold ring-1 transition-colors",
+                    showCaptions
+                      ? "bg-accent text-foreground ring-foreground/15"
+                      : "bg-background text-muted-foreground ring-foreground/10",
+                  )}
+                >
+                  <Captions className="size-4" />
+                  <span>{isTr ? "Altyazı" : "Captions"}</span>
+                </button>
+                {lastAssistant && (
+                  <button
+                    type="button"
+                    disabled={translating || Boolean(lastAssistant.translation)}
+                    onClick={handleTranslateLast}
+                    aria-label={isTr ? "Çevir" : "Translate"}
+                    className="bg-background text-foreground ring-foreground/10 hover:bg-accent inline-flex h-11 min-w-[3.4rem] flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[10px] font-semibold ring-1 transition-colors disabled:opacity-45"
+                  >
+                    {translating ? <Loader2 className="size-4 animate-spin" /> : <Languages className="size-4" />}
+                    <span>{isTr ? "Çevir" : "Translate"}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Merkez: Büyük canlı mikrofon küresi */}
               <button
                 type="button"
-                onClick={() => setShowCaptions((v) => !v)}
+                onClick={handleOrbTap}
+                aria-label={statusText}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition-colors",
-                  showCaptions
-                    ? "bg-accent text-foreground ring-foreground/15"
-                    : "bg-card text-muted-foreground ring-foreground/10",
+                  "relative flex size-20 shrink-0 items-center justify-center rounded-full shadow-lg transition-all duration-300 active:scale-95",
+                  phase === "idle" && "bg-primary text-primary-foreground shadow-primary/30",
+                  isActuallyListening &&
+                    "bg-emerald-500 text-white shadow-emerald-500/40 ring-8 ring-emerald-500/20 animate-pulse",
+                  phase === "listening" &&
+                    !stt.listening &&
+                    "bg-emerald-600/80 text-white shadow-emerald-500/20",
+                  phase === "ready" &&
+                    "bg-muted text-foreground ring-4 ring-foreground/15 shadow-sm",
+                  phase === "thinking" && "bg-amber-500 text-white shadow-amber-500/35",
+                  phase === "speaking" &&
+                    "bg-primary text-primary-foreground shadow-primary/45 ring-8 ring-primary/25",
                 )}
               >
-                <Captions className="size-3.5" />
-                <span>{isTr ? "Altyazı" : "Captions"}</span>
+                {phase === "idle" && <Mic className="size-8" />}
+                {phase === "listening" && <Mic className="size-8" />}
+                {phase === "ready" && <Mic className="size-8 opacity-75" />}
+                {phase === "thinking" && <Loader2 className="size-8 animate-spin" />}
+                {phase === "speaking" && <Volume2 className="size-8" />}
               </button>
 
-              {lastAssistant && (
-                <button
-                  type="button"
-                  disabled={translating || Boolean(lastAssistant.translation)}
-                  onClick={handleTranslateLast}
-                  className="bg-card text-foreground ring-foreground/10 hover:bg-accent inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition-colors disabled:opacity-50"
-                >
-                  {translating ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
-                  <span>{isTr ? "Çevir" : "Translate"}</span>
-                </button>
-              )}
-
-              {isCallActive && (
-                <button
-                  type="button"
-                  onClick={endCall}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-red-700"
-                >
-                  <PhoneOff className="size-3.5" />
-                  <span>{isTr ? "Bitir" : "End"}</span>
-                </button>
-              )}
+              {/* Sağ: Bitir */}
+              <div className="flex items-center justify-end gap-2">
+                {isCallActive && (
+                  <button
+                    type="button"
+                    onClick={endCall}
+                    aria-label={isTr ? "Bitir" : "End"}
+                    className="inline-flex h-11 min-w-[3.4rem] flex-col items-center justify-center gap-0.5 rounded-2xl bg-red-600 px-2.5 text-[10px] font-semibold text-white shadow-sm transition-colors hover:bg-red-700"
+                  >
+                    <PhoneOff className="size-4" />
+                    <span>{isTr ? "Bitir" : "End"}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {!stt.supported && (
@@ -549,36 +603,6 @@ export function LivePage() {
               </p>
             )}
           </section>
-
-          {/* Canlı altyazı akışı */}
-          {showCaptions && (turns.length > 0 || interimText) && (
-            <section className="bg-card/70 ring-foreground/10 flex max-h-64 flex-col gap-2.5 overflow-y-auto rounded-2xl p-3.5 ring-1">
-              {turns.map((t) => (
-                <div
-                  key={t.id}
-                  className={cn(
-                    "max-w-[88%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed",
-                    t.role === "user"
-                      ? "bg-primary text-primary-foreground self-end"
-                      : "bg-muted text-foreground self-start",
-                  )}
-                >
-                  <p>{t.text}</p>
-                  {t.translation && (
-                    <p className="text-muted-foreground mt-1 border-t border-current/10 pt-1 text-xs">
-                      {t.translation}
-                    </p>
-                  )}
-                </div>
-              ))}
-              {interimText && (
-                <div className="bg-primary/20 text-foreground max-w-[88%] self-end rounded-2xl px-3.5 py-2 text-sm italic">
-                  {interimText}
-                </div>
-              )}
-              <div ref={listEndRef} />
-            </section>
-          )}
         </>
       )}
     </main>
