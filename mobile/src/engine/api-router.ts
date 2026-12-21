@@ -43,6 +43,7 @@ import { targetPack } from "@/lib/prompts/target";
 import { buildTranslatePrompt, locateSelection, TranslateSchema } from "@/lib/prompts/translate";
 import { addReadingWord, answerReading, createReading, deleteReading, flagReadingQuestion, getReading, getReadingState, revealReading } from "@/lib/reading";
 import { addStudyMinutes } from "@/lib/study";
+import { getTargetLanguage } from "@/lib/target-languages";
 import { UserError } from "@/lib/user-error";
 
 function json(data: unknown, status = 200) {
@@ -610,7 +611,7 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       }
       const body = await readBody(init);
       const profile = await getActiveProfile();
-      const targetLang = getLanguage(profile?.targetLanguage ?? "en")?.name ?? "English";
+      const targetLang = getTargetLanguage(profile?.targetLanguage)?.name ?? "English";
       const nativeLang = getLanguage(profile?.nativeLanguage ?? "tr")?.name ?? "Turkish";
       const rawLevel = String(body.level ?? profile?.cefrLevel ?? "A2").toUpperCase();
       const level = LEVELS.includes(rawLevel) ? rawLevel : "A2";
@@ -667,7 +668,7 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       const text = String(body.text ?? "").trim();
       if (!text) return json({ error: "Çevrilecek metin yok." }, 400);
       const profile = await getActiveProfile();
-      const targetLang = getLanguage(profile?.targetLanguage ?? "en")?.name ?? "English";
+      const targetLang = getTargetLanguage(profile?.targetLanguage)?.name ?? "English";
       const nativeLang = getLanguage(profile?.nativeLanguage ?? "tr")?.name ?? "Turkish";
       const LiveTranslateSchema = z.object({ translation: z.string() });
       const { data } = await callAITracked(
