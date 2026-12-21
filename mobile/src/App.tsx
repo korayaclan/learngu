@@ -20,6 +20,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { initTheme } from "./engine/theme";
 import { setSystemBarBackground } from "./engine/updater";
 import { AlphabetPage } from "./pages/AlphabetPage";
+import { LivePage } from "./pages/LivePage";
 import { PlacementPage } from "./pages/PlacementPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { ProgressPage } from "./pages/ProgressPage";
@@ -225,6 +226,9 @@ function AppShell() {
       break;
     case "/alphabet":
       screen = <AlphabetPage key={`alphabet-${routeKey}`} />;
+      break;
+    case "/live":
+      screen = <LivePage key={`live-${routeKey}`} />;
       break;
     default:
       screen = <TodayPage key={`fallback-${routeKey}`} />;

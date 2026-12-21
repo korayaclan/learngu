@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AudioLines, ChevronRight } from "lucide-react";
 import { AlphabetHomeCard } from "@/app/alphabet/alphabet-home-card";
 import { BetaBadge } from "@/components/beta-badge";
 import { BlockIcon } from "@/components/block-icon";
@@ -197,6 +198,37 @@ export function TodayPage() {
       )}
 
       {target.alphabetCourse && <AlphabetHomeCard profileId={profile.id} />}
+
+      <Link
+        href="/live"
+        className="bg-card ring-primary/20 hover:bg-accent/60 flex items-center justify-between gap-3 rounded-2xl p-3.5 ring-1 transition-colors"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="bg-primary/12 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">
+            <AudioLines className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-sm font-bold">
+                {locale === "tr" ? "Canlı Sesli Sohbet" : "Live Voice Chat"}
+              </p>
+              <span className="bg-primary/10 text-primary rounded-full px-1.5 py-0.5 text-[10px] font-bold">
+                {needsSetup() ? (locale === "tr" ? "API" : "API") : "LIVE"}
+              </span>
+            </div>
+            <p className="text-muted-foreground truncate text-xs">
+              {needsSetup()
+                ? locale === "tr"
+                  ? "Ücretsiz API anahtarı ekleyince aktif olur"
+                  : "Activates when you add a free API key"
+                : locale === "tr"
+                  ? "AI ile karşılıklı, yazmadan sesli konuş"
+                  : "Hands-free spoken conversation with AI"}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      </Link>
 
       <h2 className="mt-2 text-lg font-bold">{m.today.program}</h2>
       <ol className="grid gap-3 sm:grid-cols-2">

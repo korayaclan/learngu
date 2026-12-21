@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { callAITracked, getProvider, testAIConnection } from "./ai";
 import { errorResponse, userError } from "./api-error";
 import {
@@ -600,6 +601,87 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       if (rating) await addLabel(id, { verdict: rating, source: "user", reason: "rating" });
       else await removeLabel(id, "user", "rating");
       return json({ id, rating });
+    }
+
+    // ── Live Voice Chat (standalone, fast BYOK online conversation) ──
+    if (p === "/api/live/reply" && method === "POST") {
+      if (needsSetup()) {
+        return json({ error: "API anahtarı gerekli. Üstteki API Ayarları'ndan ücretsiz bir anahtar ekleyebilirsin." }, 400);
+      }
+      const body = await readBody(init);
+      const profile = await getActiveProfile();
+      const targetLang = getLanguage(profile?.targetLanguage ?? "en")?.name ?? "English";
+      const nativeLang = getLanguage(profile?.nativeLanguage ?? "tr")?.name ?? "Turkish";
+      const rawLevel = String(body.level ?? profile?.cefrLevel ?? "A2").toUpperCase();
+      const level = LEVELS.includes(rawLevel) ? rawLevel : "A2";
+      const topic = String(body.topic ?? "free");
+      const userMessage = String(body.message ?? "").trim();
+      const rawHistory = Array.isArray(body.history) ? body.history : [];
+      const history = rawHistory
+        .filter((h): h is { role: "user" | "assistant"; content: string } =>
+          Boolean(h && typeof h === "object" && ((h as { role?: unknown }).role === "user" || (h as { role?: unknown }).role === "assistant") && typeof (h as { content?: unknown }).content === "string"),
+        )
+        .slice(-12)
+        .map((h) => ({ role: h.role, content: h.content.slice(0, 400) }));
+
+      const topicRole: Record<string, string> = {
+        free: "a friendly, natural conversation partner chatting about everyday life, hobbies, food, and plans",
+        cafe: "a warm barista at a cozy cafe taking the user's drink and food order",
+        travel: "a helpful airport or hotel receptionist assisting a traveler",
+        job: "a polite, encouraging interviewer conducting a casual job interview",
+      };
+      const roleDesc = topicRole[topic] ?? topicRole.free;
+      const isOpening = !userMessage && history.length === 0;
+      const prompt = isOpening
+        ? `Start the conversation naturally with one short, friendly opening question in ${targetLang}.`
+        : userMessage;
+      if (!prompt) return json({ error: "Boş mesaj." }, 400);
+
+      const LiveReplySchema = z.object({ reply: z.string() });
+      const system = [
+        `You are ${roleDesc}.`,
+        `Speak strictly in ${targetLang} at CEFR ${level} level.`,
+        `This is a live spoken voice call: reply in 1 to 2 short, natural spoken sentences (max ~30 words total).`,
+        `Do NOT use markdown, emojis, bullet points, or long grammar explanations.`,
+        `End with a simple natural follow-up question to keep the conversation flowing.`,
+        `If the user clearly asks for help or meaning in ${nativeLang}, briefly clarify in one short sentence and continue in ${targetLang}.`,
+        `Respond ONLY with JSON: {"reply": "..."}.`,
+      ].join(" ");
+
+      const { data } = await callAITracked(prompt, LiveReplySchema, {
+        system,
+        history,
+        model: "fast",
+        effort: "low",
+        maxTokens: 220,
+        task: "coach.reply",
+      });
+      return json({ reply: data.reply.trim() });
+    }
+
+    if (p === "/api/live/translate" && method === "POST") {
+      if (needsSetup()) {
+        return json({ error: "API anahtarı gerekli." }, 400);
+      }
+      const body = await readBody(init);
+      const text = String(body.text ?? "").trim();
+      if (!text) return json({ error: "Çevrilecek metin yok." }, 400);
+      const profile = await getActiveProfile();
+      const targetLang = getLanguage(profile?.targetLanguage ?? "en")?.name ?? "English";
+      const nativeLang = getLanguage(profile?.nativeLanguage ?? "tr")?.name ?? "Turkish";
+      const LiveTranslateSchema = z.object({ translation: z.string() });
+      const { data } = await callAITracked(
+        `Translate this short spoken ${targetLang} sentence into natural ${nativeLang}:\n${text}`,
+        LiveTranslateSchema,
+        {
+          system: `Return ONLY JSON: {"translation": "..."}. No notes or extra text.`,
+          model: "fast",
+          effort: "low",
+          maxTokens: 180,
+          task: "selection.translate",
+        },
+      );
+      return json({ translation: data.translation.trim() });
     }
 
     return json({ error: `Bilinmeyen uç nokta: ${method} ${p}` }, 404);

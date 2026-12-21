@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Languages, Loader2, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, AudioLines, ChevronRight, Languages, Loader2, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
@@ -163,6 +164,27 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
         <h1 className="text-3xl font-extrabold">{t.title}</h1>
         <p className="text-muted-foreground text-sm">{t.intro(scenarios.length)}</p>
       </div>
+      <Link
+        href="/live"
+        className="bg-card ring-primary/20 hover:bg-accent/60 flex items-center justify-between gap-3 rounded-2xl p-3.5 ring-1 transition-colors"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="bg-primary/12 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl">
+            <AudioLines className="size-4.5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold">
+              {locale === "tr" ? "Canlı Sesli Sohbet (Live)" : "Live Voice Chat"}
+            </p>
+            <p className="text-muted-foreground truncate text-xs">
+              {locale === "tr"
+                ? "Yazmadan, karşılıklı sesli konuşma"
+                : "Hands-free back-and-forth voice conversation"}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      </Link>
       {error && <ErrorBox message={error} />}
 
       {recent.length > 0 && (
