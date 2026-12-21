@@ -70,10 +70,23 @@ Uygulamayı açtığında günün hazır: ilerleme halkası, günlük seri ve CE
 
 - **🃏 3D FSRS Kelime Kartları & Yazma Modu:** Dokunarak 3D çevir, **FSRS aralıklı tekrar** algoritmasıyla sola (**Tekrar**) veya sağa (**İyi**) kaydır; istersen **Yazarak çalış** dikte moduna geç. **Kelimelerim** ekranında tüm kartlarını ara, filtrele, sırala ve seçtiklerini hemen tekrara al.
 - **📖 Günlük Dersler:** Son 14 gündeki hatalarına göre en zayıf konunu otomatik önerir (ya da temaya uyumlu konu seçiciden istediğin konuyu seçersin). Katlanabilir konu anlatımı, 5 sesli örnek, 10 alıştırma, *"Bilmiyorum / Cevabı göster"* seçeneği ve sola kaydırarak silinebilen **Tamamlanan dersler** geçmişi içerir.
-- **🎧 Dinleme + Okuma:** Seviyene uygun metni önce **görmeden dinle** (Yavaş / Normal / Hızlı), dinleme sorularını çöz; ardından metni açıp oku ve yeni kelimeleri tek dokunuşla kartlarına ekle.
-- **🗣️ Konuşma Koçu (52 Senaryo):** Günlük hayat, seyahat, yurt dışında yaşam, iş hayatı ve sosyal kategorilerde 52 gerçek hayat senaryosu. Koç her mesajını düzeltir, kısa açıklama ve daha doğal bir ifade sunar; mikrofon ve sesli okuma destekler.
+- **🎧 Dinleme + Okuma:** Seviyene uygun metni önce **görmeden dinle** (Yavaş / Normal / Hızlı), dinleme sorularını çöz; ardından metni açıp oku, yeni kelimeleri tek dokunuşla kartlarına ekle ve bitirdiğin okumaları geçmişten tekrar incele.
+- **🗣️ Konuşma Koçu (52 Senaryo):** Günlük hayat, seyahat, yurt dışında yaşam, iş hayatı ve sosyal kategorilerde 52 gerçek hayat senaryosu. Aktif oturum sekmeler arası korunur, kaydırarak silme ve sıfırlama destekler; her asistan balonunda tek dokunuş çeviri butonu bulunur. Mikrofon ve sesli okuma destekler.
 - **✨ Her Yerde Seç:** Uygulama içindeki herhangi bir kelime ya da cümleyi seçerek dinle, bağlamına göre çevir veya tek dokunuşla kartlarına ekle.
 - **🌍 Çoklu Profil & Diller:** Tek telefonda birden fazla profil oluşturabilir; **İngilizce**, **Fransızca (beta)** ve **Rusça (beta — Kiril alfabesi kursuyla)** çalışabilirsin.
+
+### 🎙️ Canlı Sesli Sohbet (Live)
+
+Konuşma Koçu'ndan ayrı, tam ekran çağrı arayüzüyle yazmadan karşılıklı sesli pratik yap:
+
+<p align="center">
+  <img src="docs/images/android/live-voice-chat.png" alt="Learngu CE Canlı Sesli Sohbet" width="840" />
+</p>
+
+- **Otomatik tur geçişi:** Konuşman bitince kısa bir sessizlik sonrası otomatik gönderilir; yapay zekâ konuşurken küreye dokunarak sözünü kesebilirsin.
+- **4 konu &amp; A1–B2 seviye:** *Serbest Sohbet*, *Kafe*, *Seyahat* ve *İş Görüşmesi* konularını seviyene göre seçebilirsin.
+- **Canlı altyazı &amp; tüm sohbeti çevir:** Altyazıyı istediğin an açıp kapat, tek dokunuşla akıştaki tüm mesajları Türkçeye çevir (tekrar dokununca ek API çağrısı yapmadan gizle/göster).
+- **Kendi API anahtarınla çalışır:** **Ayarlar → API** bölümünden ücretsiz veya ücretli bir anahtar eklediğinde otomatik aktif olur.
 
 ---
 
@@ -92,7 +105,8 @@ Uygulamayı açtığında günün hazır: ilerleme halkası, günlük seri ve CE
 
 - **Verilerin %100 Cihazında:** Hesap, takip veya ara sunucu yok. Profillerin, kartların, derslerin ve ilerlemen yalnızca telefonunda (yerel IndexedDB) saklanır.
 - **Şifreli API Anahtarları:** API anahtarların **Android Keystore (AES-256-GCM)** ile şifrelenerek tutulur, düz metin olarak yazılmaz.
-- **Güvenli Android Paketi:** İmzalı Release derleme (`debuggable=false`), `allowBackup="false"` ve HTTPS zorunlu ağ güvenliği.
+- **Güvenli Android Paketi:** İmzalı Release derleme (`debuggable=false`), `allowBackup="false"`, HTTPS zorunlu ağ güvenliği ve gereksiz bağımlılık izinlerinin (`DUMP`) kaldırılması.
+- **Doğrulamalı Uygulama İçi Güncelleyici:** Yalnızca `github.com/korayaclan/learngu/releases/download/` (ve `*.githubusercontent.com` HTTPS yönlendirmeleri) kabul edilir; kurulumdan önce GitHub SHA-256 özeti, paket kimliği ve imza sertifikası kurulu uygulamayla birebir doğrulanır.
 - **Taşınabilir Veri Yedeği:** **Ayarlar → Veri Yedeği** üzerinden tüm verilerini JSON olarak dışa aktarıp dilediğin zaman geri yükleyebilirsin.
 
 ---

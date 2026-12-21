@@ -70,10 +70,23 @@ Open the app and continue right where you left off. Track your daily progress ri
 
 - **🃏 3D FSRS Word Cards &amp; Typing Mode:** Tap to 3D-flip cards, swipe left (**Again**) or right (**Good**) powered by **FSRS spaced repetition**, or switch to **Type it** dictation mode. Manage all words in **My words** with search, filters, sorting, and instant practice queues.
 - **📖 Daily Lessons:** Automatically targets your weakest grammar topic (or any topic you pick from the themed sheet). Includes a collapsible explanation card, 5 spoken examples, 10 interactive exercises (multiple choice, gap-fill, translation) with an instant *"Don't know / Show answer"* helper, plus a **Completed lessons** history with review mode and animated swipe-to-delete.
-- **🎧 Listening + Reading:** Listen to a level-matched story **before seeing the text** at slow, normal, or fast speed, answer listening questions, then reveal the passage and add new vocabulary to your cards in one tap.
-- **🗣️ Conversation Coach (52 Scenarios):** Practice 52 real-life scenarios across daily life, travel, living abroad, work, and social situations. Every message is corrected with a short explanation and a more natural phrasing. Supports voice input (microphone) and text-to-speech.
+- **🎧 Listening + Reading:** Listen to a level-matched story **before seeing the text** at slow, normal, or fast speed, answer listening questions, then reveal the passage, add new vocabulary in one tap, and revisit completed readings from history.
+- **🗣️ Conversation Coach (52 Scenarios):** Practice 52 real-life scenarios across daily life, travel, living abroad, work, and social situations. Active sessions persist across tabs with swipe-to-delete and reset, and every assistant bubble includes a one-tap inline translate button. Supports voice input (microphone) and text-to-speech.
 - **✨ Select Anywhere:** Highlight any foreign word or phrase in the app to listen, translate in context, or add straight to your flashcards.
 - **🌍 Multiple Profiles &amp; Languages:** Supports multiple profiles on one phone, plus **English**, **French (beta)**, and **Russian (beta)** with an interactive **Cyrillic alphabet course** and Latin → Cyrillic typing.
+
+### 🎙️ Live Voice Chat (Standalone)
+
+Practice hands-free, back-and-forth speaking in a clean fullscreen voice-call screen—separate from the text-based Conversation Coach:
+
+<p align="center">
+  <img src="docs/images/android/live-voice-chat.png" alt="Learngu CE Live Voice Chat" width="840" />
+</p>
+
+- **Automatic turn-taking:** Speak naturally; after a brief pause your turn is sent automatically, and tapping the orb interrupts the AI immediately.
+- **4 topics &amp; A1–B2 levels:** Switch between *Free Chat*, *Cafe*, *Travel*, and *Job Interview* at your level.
+- **Live captions &amp; full-chat translate:** Toggle captions anytime, or translate the entire conversation in one tap (and hide/show without extra API calls).
+- **Your own API key:** Activates automatically once you add a free or paid AI API key in **Settings → API**.
 
 ---
 
@@ -92,7 +105,8 @@ Open the app and continue right where you left off. Track your daily progress ri
 
 - **100% On-Device Data:** No accounts, no analytics, no backend server. Your profiles, flashcards, lessons, and study history live locally on your phone (IndexedDB).
 - **Encrypted API Keys:** API keys are stored encrypted with **Android Keystore (AES-256-GCM)**, never in plain text.
-- **Hardened Android Packaging:** Signed Release builds (`debuggable=false`), `allowBackup="false"`, and HTTPS-enforced `network_security_config`.
+- **Hardened Android Packaging:** Signed Release builds (`debuggable=false`), `allowBackup="false"`, HTTPS-enforced `network_security_config`, and unnecessary transitive permissions (`DUMP`) removed.
+- **Verified In-App Updater:** Accepts HTTPS APKs exclusively from `github.com/korayaclan/learngu/releases/download/` (and `*.githubusercontent.com` redirects), verifies the GitHub SHA-256 digest, and enforces package ID and signing certificate matching before handing off to Android's standard Package Installer.
 - **Portable Backups:** Export and restore your entire study database anytime via **Settings → Data Backup** (JSON share/save).
 
 ---
