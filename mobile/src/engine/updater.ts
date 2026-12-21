@@ -4,8 +4,8 @@ import { Capacitor, CapacitorHttp, registerPlugin, type PluginListenerHandle } f
 export const UPDATE_REPO = "korayaclan/learngu";
 
 /** Build zamanı yedek değerleri (native tarafta PackageManager'dan okunur). */
-export const FALLBACK_VERSION_NAME = "0.4.7";
-export const FALLBACK_VERSION_CODE = 27;
+export const FALLBACK_VERSION_NAME = "0.4.14";
+export const FALLBACK_VERSION_CODE = 34;
 
 export type SecureSecrets = {
   anthropicKey?: string;
@@ -19,7 +19,11 @@ interface AppUpdaterPluginInterface {
   setSystemBarBackground(options: { color: string }): Promise<void>;
   shareBackupFile(options: { fileName: string; content: string; title?: string }): Promise<{ status: "shared" }>;
   getAppVersion(): Promise<{ versionName: string; versionCode: number }>;
-  downloadAndInstall(options: { url: string; fileName: string }): Promise<{ status: "installing" | "permission_required" }>;
+  downloadAndInstall(options: {
+    url: string;
+    fileName: string;
+    expectedSha256?: string;
+  }): Promise<{ status: "installing" | "permission_required" }>;
   installDownloaded(options: { fileName: string }): Promise<{ status: "installing" | "permission_required" }>;
   addListener(
     eventName: "downloadProgress",
@@ -87,6 +91,7 @@ export type UpdateInfo = {
   apkUrl: string | null;
   apkName: string;
   apkSize: number;
+  apkSha256: string | null;
   notes: string;
   publishedAt: string | null;
 };
@@ -127,7 +132,7 @@ type GitHubRelease = {
   html_url?: string;
   body?: string;
   published_at?: string;
-  assets?: { name?: string; browser_download_url?: string; size?: number }[];
+  assets?: { name?: string; browser_download_url?: string; size?: number; digest?: string | null }[];
 };
 
 export async function checkForUpdate(): Promise<UpdateInfo> {
@@ -162,6 +167,10 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
   const newerByCode = latestBuildCode > 0 && latestBuildCode > current.versionCode;
   const newerBySemver = compareSemver(latestVersion, current.versionName) > 0;
+  const apkSha256 =
+    typeof apk?.digest === "string" && apk.digest.toLowerCase().startsWith("sha256:")
+      ? apk.digest.slice(7).trim().toLowerCase()
+      : null;
 
   return {
     available: Boolean(apk?.browser_download_url && (newerByCode || newerBySemver)),
@@ -173,6 +182,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
     apkUrl: apk?.browser_download_url ?? null,
     apkName,
     apkSize: apk?.size ?? 0,
+    apkSha256,
     notes: body.replace(/<!--[\s\S]*?-->/g, "").trim(),
     publishedAt: rel.published_at ?? null,
   };
@@ -192,7 +202,11 @@ export async function downloadAndInstallUpdate(
     onProgress?.(progress);
   });
   try {
-    const res = await AppUpdater.downloadAndInstall({ url: info.apkUrl, fileName: info.apkName });
+    const res = await AppUpdater.downloadAndInstall({
+      url: info.apkUrl,
+      fileName: info.apkName,
+      expectedSha256: info.apkSha256 ?? undefined,
+    });
     return res.status;
   } finally {
     await handle.remove().catch(() => {});

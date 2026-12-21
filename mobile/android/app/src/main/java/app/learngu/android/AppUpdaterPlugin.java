@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.content.pm.SigningInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -19,12 +21,18 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.crypto.Cipher;
@@ -174,29 +182,85 @@ public class AppUpdaterPlugin extends Plugin {
         }
     }
 
+    private static final String ALLOWED_REPO_PATH_PREFIX = "/korayaclan/learngu/releases/download/";
+
+    private boolean isAllowedDownloadUrl(URL url, boolean isInitial) {
+        if (url == null || !"https".equalsIgnoreCase(url.getProtocol())) {
+            return false;
+        }
+        String host = url.getHost() != null ? url.getHost().toLowerCase(Locale.ROOT) : "";
+        String path = url.getPath() != null ? url.getPath() : "";
+        if (isInitial) {
+            return "github.com".equals(host) && path.startsWith(ALLOWED_REPO_PATH_PREFIX);
+        }
+        if ("github.com".equals(host)) {
+            return path.startsWith(ALLOWED_REPO_PATH_PREFIX);
+        }
+        return host.endsWith(".githubusercontent.com");
+    }
+
+    private String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.ROOT, "%02x", b));
+        }
+        return sb.toString();
+    }
+
+    private String computeSha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                digest.update(buf, 0, n);
+            }
+        }
+        return toHex(digest.digest());
+    }
+
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         final String urlStr = call.getString("url");
         final String rawName = call.getString("fileName", "learngu-update.apk");
+        final String rawExpectedSha = call.getString("expectedSha256", "");
+        final String expectedSha256 = rawExpectedSha != null
+            ? rawExpectedSha.replaceFirst("(?i)^sha256:", "").trim().toLowerCase(Locale.ROOT)
+            : "";
         if (urlStr == null || urlStr.trim().isEmpty()) {
             call.reject("İndirme adresi (url) gerekli.");
+            return;
+        }
+        try {
+            URL initial = new URL(urlStr);
+            if (!isAllowedDownloadUrl(initial, true)) {
+                call.reject("Güvenlik nedeniyle yalnızca resmi GitHub Releases (HTTPS) bağlantıları kabul edilir.");
+                return;
+            }
+        } catch (Exception e) {
+            call.reject("Geçersiz indirme adresi.");
             return;
         }
         final String safeName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
 
         executor.execute(() -> {
             HttpURLConnection conn = null;
+            File tmpFile = null;
+            File apkFile = null;
             try {
                 File dir = new File(getContext().getCacheDir(), "updates");
                 if (!dir.exists()) {
                     dir.mkdirs();
                 }
-                File apkFile = new File(dir, safeName);
-                File tmpFile = new File(dir, safeName + ".part");
+                apkFile = new File(dir, safeName);
+                tmpFile = new File(dir, safeName + ".part");
 
                 String currentUrl = urlStr;
                 for (int redirects = 0; redirects < 6; redirects++) {
                     URL u = new URL(currentUrl);
+                    if (!isAllowedDownloadUrl(u, redirects == 0)) {
+                        throw new SecurityException("Güvenli olmayan yönlendirme engellendi.");
+                    }
                     conn = (HttpURLConnection) u.openConnection();
                     conn.setInstanceFollowRedirects(false);
                     conn.setConnectTimeout(20000);
@@ -213,7 +277,11 @@ public class AppUpdaterPlugin extends Plugin {
                         if (loc == null || loc.isEmpty()) {
                             throw new RuntimeException("Yönlendirme adresi boş.");
                         }
-                        currentUrl = new URL(u, loc).toString();
+                        URL nextUrl = new URL(u, loc);
+                        if (!isAllowedDownloadUrl(nextUrl, false)) {
+                            throw new SecurityException("İzin verilmeyen indirme sunucusuna yönlendirme engellendi.");
+                        }
+                        currentUrl = nextUrl.toString();
                         continue;
                     }
                     break;
@@ -253,6 +321,16 @@ public class AppUpdaterPlugin extends Plugin {
                     out.flush();
                 }
 
+                if (!expectedSha256.isEmpty()) {
+                    String actualSha256 = computeSha256(tmpFile);
+                    if (!actualSha256.equals(expectedSha256)) {
+                        tmpFile.delete();
+                        throw new SecurityException("İndirilen dosyanın SHA-256 doğrulaması başarısız oldu.");
+                    }
+                }
+
+                verifyDownloadedApk(tmpFile);
+
                 if (apkFile.exists()) {
                     apkFile.delete();
                 }
@@ -268,6 +346,9 @@ public class AppUpdaterPlugin extends Plugin {
 
                 triggerInstall(apkFile, call);
             } catch (Exception e) {
+                if (tmpFile != null && tmpFile.exists()) {
+                    tmpFile.delete();
+                }
                 call.reject("Güncelleme indirilemedi: " + e.getMessage());
             } finally {
                 if (conn != null) {
@@ -330,7 +411,65 @@ public class AppUpdaterPlugin extends Plugin {
             call.reject("İndirilen güncelleme dosyası bulunamadı.");
             return;
         }
+        try {
+            verifyDownloadedApk(apkFile);
+        } catch (Exception e) {
+            apkFile.delete();
+            call.reject("APK güvenlik doğrulaması başarısız: " + e.getMessage());
+            return;
+        }
         triggerInstall(apkFile, call);
+    }
+
+    @SuppressWarnings("deprecation")
+    private Set<String> getCertSha256Set(PackageInfo info) throws Exception {
+        Set<String> hashes = new HashSet<>();
+        if (info == null) {
+            return hashes;
+        }
+        Signature[] sigs = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && info.signingInfo != null) {
+            SigningInfo si = info.signingInfo;
+            sigs = si.hasMultipleSigners() ? si.getApkContentsSigners() : si.getSigningCertificateHistory();
+        } else {
+            sigs = info.signatures;
+        }
+        if (sigs == null) {
+            return hashes;
+        }
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        for (Signature sig : sigs) {
+            if (sig != null) {
+                hashes.add(toHex(md.digest(sig.toByteArray())));
+                md.reset();
+            }
+        }
+        return hashes;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void verifyDownloadedApk(File apkFile) throws Exception {
+        Context ctx = getContext();
+        PackageManager pm = ctx.getPackageManager();
+        int sigFlag = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? PackageManager.GET_SIGNING_CERTIFICATES
+            : PackageManager.GET_SIGNATURES;
+
+        PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), sigFlag);
+        if (archiveInfo == null) {
+            throw new SecurityException("İndirilen APK okunamadı veya bozuk.");
+        }
+        if (!ctx.getPackageName().equals(archiveInfo.packageName)) {
+            throw new SecurityException("APK paket kimliği mevcut uygulamayla eşleşmiyor.");
+        }
+
+        PackageInfo installedInfo = pm.getPackageInfo(ctx.getPackageName(), sigFlag);
+        Set<String> installedCerts = getCertSha256Set(installedInfo);
+        Set<String> archiveCerts = getCertSha256Set(archiveInfo);
+
+        if (installedCerts.isEmpty() || archiveCerts.isEmpty() || !installedCerts.equals(archiveCerts)) {
+            throw new SecurityException("APK imza sertifikası mevcut uygulamayla eşleşmiyor.");
+        }
     }
 
     private void triggerInstall(File apkFile, PluginCall call) {
