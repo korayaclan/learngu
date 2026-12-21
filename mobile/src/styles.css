@@ -95,3 +95,32 @@ body:has(.mobile-speak-root > main > header) #root {
     height: 19px;
   }
 }
+
+/* Canlı Sesli Sohbet (Live) — yumuşak ses dalgası ve nefes alan küre animasyonları */
+@keyframes live-wave-bar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes live-orb-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+@keyframes live-ring-expand {
+  0% { transform: scale(0.92); opacity: 0.45; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+.live-wave-bar {
+  animation: live-wave-bar 0.95s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.live-orb-breathe {
+  animation: live-orb-breathe 2.6s ease-in-out infinite;
+}
+
+.live-ring-expand {
+  animation: live-ring-expand 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+}

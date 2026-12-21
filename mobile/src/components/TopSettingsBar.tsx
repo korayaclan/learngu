@@ -57,7 +57,7 @@ export function TopSettingsBar() {
     };
   }, [pathname]);
 
-  if (pathname === "/setup" || pathname.startsWith("/profiles")) return null;
+  if (pathname === "/setup" || pathname === "/live" || pathname.startsWith("/profiles")) return null;
 
   const isHome = pathname === "/";
   const greeting = m.today.greeting(hour);

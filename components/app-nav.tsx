@@ -28,7 +28,7 @@ const ITEMS: {
 export function AppNav() {
   const pathname = usePathname();
   const t = useT();
-  if (pathname === "/login" || pathname === "/setup" || pathname.startsWith("/profiles")) return null;
+  if (pathname === "/login" || pathname === "/setup" || pathname === "/live" || pathname.startsWith("/profiles")) return null;
   const current = ITEMS.findIndex((item) => (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)));
 
   return (
