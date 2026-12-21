@@ -67,6 +67,7 @@ export function LivePage() {
   const [turns, setTurns] = useState<LiveTurn[]>([]);
   const [interimText, setInterimText] = useState("");
   const [showCaptions, setShowCaptions] = useState(true);
+  const [showTranslations, setShowTranslations] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -347,26 +348,47 @@ export function LivePage() {
     }
   }, [phase, startCall, tts, beginListening, stt, clearSilenceTimer]);
 
-  const handleTranslateLast = useCallback(async () => {
-    const last = [...turns].reverse().find((t) => t.role === "assistant");
-    if (!last || last.translation || translating) return;
+  const untranslatedCount = turns.filter((t) => !t.translation).length;
+  const hasAnyTranslation = turns.some((t) => Boolean(t.translation));
+
+  const handleTranslateAll = useCallback(async () => {
+    if (turns.length === 0 || translating) return;
+    const missing = turns.filter((t) => !t.translation);
+    // Tüm mesajlar zaten çevrilmişse sadece göster/gizle geçişi yap
+    if (missing.length === 0) {
+      setShowTranslations((v) => !v);
+      return;
+    }
+    setShowTranslations(true);
     setTranslating(true);
     try {
-      const res = await fetch("/api/live/translate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: last.text }),
-      });
-      const data = (await res.json()) as { translation?: string };
-      if (res.ok && data.translation) {
-        setTurns((prev) => prev.map((t) => (t.id === last.id ? { ...t, translation: data.translation } : t)));
+      const results = await Promise.all(
+        missing.map(async (turn) => {
+          try {
+            const res = await fetch("/api/live/translate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text: turn.text }),
+            });
+            const data = (await res.json()) as { translation?: string };
+            return res.ok && data.translation ? { id: turn.id, translation: data.translation } : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const map = new Map<number, string>();
+      for (const r of results) {
+        if (r) map.set(r.id, r.translation);
+      }
+      if (map.size > 0) {
+        setTurns((prev) => prev.map((t) => (map.has(t.id) ? { ...t, translation: map.get(t.id) } : t)));
       }
     } finally {
       setTranslating(false);
     }
   }, [turns, translating]);
 
-  const lastAssistant = [...turns].reverse().find((t) => t.role === "assistant");
   const isCallActive = phase !== "idle";
   const isActuallyListening = phase === "listening" && stt.listening;
   const activeTopic = TOPICS.find((t) => t.id === topic) ?? TOPICS[0];
@@ -540,7 +562,7 @@ export function LivePage() {
                     type="button"
                     onClick={() => setTopic(item.id)}
                     className={cn(
-                      "flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition-all active:scale-[0.98]",
+                      "flex items-center gap-2.5 rounded-2xl p-2.5 text-left ring-1 transition-all active:scale-[0.98]",
                       active
                         ? "bg-primary/10 ring-primary shadow-sm"
                         : "bg-card/85 ring-foreground/10 hover:bg-accent/60 backdrop-blur-sm",
@@ -549,14 +571,14 @@ export function LivePage() {
                     <span
                       aria-hidden
                       className={cn(
-                        "flex size-10 shrink-0 items-center justify-center rounded-xl text-lg",
+                        "flex size-9 shrink-0 items-center justify-center rounded-xl text-base",
                         active ? "bg-primary/15" : "bg-muted",
                       )}
                     >
                       {item.icon}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold">{isTr ? item.tr : item.en}</span>
+                      <span className="block truncate text-[13px] font-bold leading-tight">{isTr ? item.tr : item.en}</span>
                       <span className="text-muted-foreground block truncate text-[11px]">
                         {isTr ? item.descTr : item.descEn}
                       </span>
@@ -630,7 +652,7 @@ export function LivePage() {
           {/* Çerçevesiz, ferah canlı altyazı akışı */}
           <section className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto py-3">
             {showCaptions ? (
-              <div className="flex max-h-[46dvh] flex-col gap-3 overflow-y-auto px-1">
+              <div className="flex max-h-[46dvh] flex-col gap-3 overflow-y-auto px-1 pt-5 pb-1 [mask-image:linear-gradient(to_bottom,transparent_0,black_24px,black_100%)]">
                 {turns.map((t) => (
                   <div
                     key={t.id}
@@ -642,8 +664,15 @@ export function LivePage() {
                     )}
                   >
                     <p>{t.text}</p>
-                    {t.translation && (
-                      <p className="text-muted-foreground mt-1.5 border-t border-current/10 pt-1.5 text-xs">
+                    {showTranslations && t.translation && (
+                      <p
+                        className={cn(
+                          "mt-1.5 border-t pt-1.5 text-xs",
+                          t.role === "user"
+                            ? "border-white/20 text-primary-foreground/85"
+                            : "border-current/10 text-muted-foreground",
+                        )}
+                      >
                         {t.translation}
                       </p>
                     )}
@@ -687,10 +716,15 @@ export function LivePage() {
             <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
-                disabled={!lastAssistant || translating || Boolean(lastAssistant.translation)}
-                onClick={handleTranslateLast}
-                aria-label={isTr ? "Çevir" : "Translate"}
-                className="bg-card/85 text-foreground ring-foreground/12 hover:bg-accent inline-flex size-14 items-center justify-center rounded-full ring-1 backdrop-blur-md transition-all active:scale-95 disabled:opacity-40"
+                disabled={turns.length === 0 || translating}
+                onClick={handleTranslateAll}
+                aria-label={isTr ? "Tümünü çevir" : "Translate all"}
+                className={cn(
+                  "inline-flex size-14 items-center justify-center rounded-full ring-1 backdrop-blur-md transition-all active:scale-95 disabled:opacity-40",
+                  showTranslations && hasAnyTranslation && untranslatedCount === 0
+                    ? "bg-primary text-primary-foreground ring-primary"
+                    : "bg-card/85 text-foreground ring-foreground/12 hover:bg-accent",
+                )}
               >
                 {translating ? <Loader2 className="size-5 animate-spin" /> : <Languages className="size-5" />}
               </button>
