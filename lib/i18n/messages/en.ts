@@ -262,7 +262,7 @@ export const en = {
     limitReached: " You reached today's limit of new cards (30).",
     alreadyThere: (front: string) => `"${front}" is already in your cards.`,
     addWord: "Add a word",
-    placeholder: "e.g. deploy, take ownership, bottleneck",
+    placeholder: "e.g. umbrella, look forward to, eventually",
     add: "Add",
     aiFills: "The AI fills in the meaning in your language and an example sentence.",
     stopReading: "Stop reading",

@@ -388,10 +388,20 @@ function ReadingView({
   onNew: () => void;
 }) {
   const t = useT().read;
+  const isTr = useLocale() === "tr";
   const player = usePassagePlayer(reading.paragraphs, reading.voice);
+  const [showSubs, setShowSubs] = useState(true);
+  const [showListeningEarly, setShowListeningEarly] = useState(false);
   const listening = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "listening");
   const readingQs = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "reading");
   const done = reading.score !== null;
+  const hasAnyListeningAnswer = listening.some(({ i }) => Boolean(reading.answers[i]));
+  const listeningOpen = reading.revealed || player.finished || showListeningEarly || hasAnyListeningAnswer;
+
+  const activeIdx = player.position;
+  const prevSentence = activeIdx > 0 ? player.chunks[activeIdx - 1]?.text : null;
+  const currSentence = activeIdx >= 0 ? player.chunks[activeIdx]?.text : player.chunks[0]?.text ?? null;
+  const nextSentence = activeIdx >= 0 ? player.chunks[activeIdx + 1]?.text : player.chunks[1]?.text ?? null;
 
   async function reveal() {
     onError(null);
@@ -421,20 +431,75 @@ function ReadingView({
             {reading.revealed && <p className="text-muted-foreground text-sm">{reading.titleTr}</p>}
           </div>
           <Player player={player} />
+
+          {/* Canlı cümle bazlı altyazı şeridi */}
+          <div className="bg-card/85 ring-foreground/[0.07] flex flex-col gap-2 rounded-2xl p-3.5 ring-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
+                {isTr ? "Altyazı" : "Subtitles"}
+                {activeIdx >= 0 && player.chunks.length > 0 && ` · ${activeIdx + 1}/${player.chunks.length}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowSubs((v) => !v)}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 transition-colors",
+                  showSubs
+                    ? "bg-primary/10 text-primary ring-primary/30"
+                    : "text-muted-foreground ring-foreground/10 hover:text-foreground",
+                )}
+              >
+                {showSubs ? (isTr ? "Açık" : "On") : isTr ? "Kapalı" : "Off"}
+              </button>
+            </div>
+            {showSubs ? (
+              <div className="flex min-h-20 flex-col justify-center gap-1.5 text-center">
+                {prevSentence && (
+                  <p className="text-muted-foreground/55 line-clamp-1 text-xs transition-opacity">{prevSentence}</p>
+                )}
+                {currSentence && (
+                  <p data-speak className="text-foreground text-[16px] font-semibold leading-snug">
+                    {currSentence}
+                  </p>
+                )}
+                {nextSentence && (
+                  <p className="text-muted-foreground/60 line-clamp-1 text-xs transition-opacity">{nextSentence}</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-muted-foreground py-3 text-center text-xs">
+                {isTr ? "Sadece dinleme modu · Altyazı gizli" : "Audio-only mode · Subtitles hidden"}
+              </p>
+            )}
+          </div>
+
           {!reading.revealed && (
             <p className="text-muted-foreground text-sm">
-              {player.finished
-                ? t.listened
-                : t.listenFirst}
+              {player.finished ? t.listened : t.listenFirst}
             </p>
           )}
         </CardContent>
       </Card>
 
       <Section step={1} title={t.listeningQuestions} hint={reading.revealed ? undefined : t.opensAfter}>
-        {listening.map(({ i }) => (
-          <Question key={i} reading={reading} index={i} onChange={onChange} onError={onError} />
-        ))}
+        {listeningOpen ? (
+          listening.map(({ i }) => (
+            <Question key={i} reading={reading} index={i} onChange={onChange} onError={onError} />
+          ))
+        ) : (
+          <Card className="border-dashed">
+            <CardContent className="flex flex-col items-start gap-2.5">
+              <p className="text-muted-foreground text-sm">
+                {isTr
+                  ? "Dinlemeye odaklanman için sorular okuma bitince otomatik açılır."
+                  : "Questions reveal automatically when listening finishes so you can focus."}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setShowListeningEarly(true)}>
+                {isTr ? "Soruları şimdi göster" : "Show questions now"}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </Section>
 
       {reading.revealed ? (
@@ -442,29 +507,40 @@ function ReadingView({
           <Section step={2} title={t.text} hint={t.textHint}>
             <Card>
               <CardContent className="flex flex-col gap-4">
-                {reading.paragraphs.map((p, i) => (
-                  <div key={i} className="group flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => player.playParagraph(i)}
-                      className="text-muted-foreground hover:text-primary mt-0.5 shrink-0 text-sm"
-                      aria-label={t.listenParagraph(i + 1)}
-                      title={t.listenFromHere}
-                    >
-                      🔊
-                    </button>
-                    <p
-                      data-speak
-                      data-speak-voice={reading.voice}
-                      className={cn(
-                        "rounded-md text-[17px] leading-relaxed transition-colors",
-                        player.paragraph === i && "bg-primary/10 ring-primary/20 ring-4",
-                      )}
-                    >
-                      {p}
-                    </p>
-                  </div>
-                ))}
+                {reading.paragraphs.map((p, i) => {
+                  const paraChunks = player.chunks
+                    .map((c, idx) => ({ ...c, idx }))
+                    .filter((c) => c.paragraph === i);
+                  return (
+                    <div key={i} className="group flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => player.playParagraph(i)}
+                        className="text-muted-foreground hover:text-primary mt-0.5 shrink-0 text-sm"
+                        aria-label={t.listenParagraph(i + 1)}
+                        title={t.listenFromHere}
+                      >
+                        🔊
+                      </button>
+                      <p data-speak data-speak-voice={reading.voice} className="text-[17px] leading-relaxed">
+                        {paraChunks.length > 0
+                          ? paraChunks.map((c) => (
+                              <span
+                                key={c.idx}
+                                onClick={() => void player.play(c.idx)}
+                                className={cn(
+                                  "cursor-pointer rounded px-0.5 transition-colors hover:bg-primary/8",
+                                  player.position === c.idx && "bg-primary/14 ring-primary/25 font-medium ring-2",
+                                )}
+                              >
+                                {c.text}{" "}
+                              </span>
+                            ))
+                          : p}
+                      </p>
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
           </Section>

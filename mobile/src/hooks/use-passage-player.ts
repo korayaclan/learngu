@@ -6,7 +6,6 @@ import { pickDeviceVoice } from "./use-speech-synthesis";
 
 const STOP_OTHERS = "tts:stop-others";
 const RATE_KEY = "read.rate";
-const MAX_CHUNK = 260;
 
 type Chunk = { paragraph: number; text: string };
 
@@ -14,15 +13,10 @@ function chunksOf(paragraphs: string[]): Chunk[] {
   const out: Chunk[] = [];
   paragraphs.forEach((p, paragraph) => {
     const sentences = p.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [p];
-    let buf = "";
     for (const s of sentences) {
-      if (buf && (buf + s).length > MAX_CHUNK) {
-        out.push({ paragraph, text: buf.trim() });
-        buf = "";
-      }
-      buf += s;
+      const clean = s.trim();
+      if (clean) out.push({ paragraph, text: clean });
     }
-    if (buf.trim()) out.push({ paragraph, text: buf.trim() });
   });
   return out;
 }
@@ -166,6 +160,8 @@ export function usePassagePlayer(paragraphs: string[], _voice: string) {
     playing,
     loading,
     finished,
+    chunks,
+    position,
     paragraph: position >= 0 ? (chunks[position]?.paragraph ?? -1) : -1,
     progress: { current: position >= 0 ? (chunks[position]?.paragraph ?? 0) + 1 : 0, total: paragraphs.length },
     rate,

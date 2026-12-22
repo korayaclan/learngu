@@ -252,7 +252,7 @@ export const tr: Messages = {
     limitReached: " Bugünkü yeni kart sınırına (30) ulaştın.",
     alreadyThere: (front) => `"${front}" zaten kartlarında var.`,
     addWord: "Kelime ekle",
-    placeholder: "ör. deploy, take ownership, bottleneck",
+    placeholder: "ör. umbrella, look forward to, eventually",
     add: "Ekle",
     aiFills: "Türkçe anlamı ve örnek cümleyi yapay zekâ doldurur.",
     stopReading: "Okumayı durdur",

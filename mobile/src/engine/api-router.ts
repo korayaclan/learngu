@@ -809,6 +809,133 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       return json({ translation: data.translation.trim() });
     }
 
+    if (p === "/api/live/history" && method === "GET") {
+      const profile = await getActiveProfile();
+      if (!profile) return json({ items: [] });
+      const rows = await db.conversation.findMany({
+        where: { profileId: profile.id },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+      });
+      const liveRows = rows.filter((r) => r.scenario.startsWith("live:")).slice(0, 10);
+      return json({
+        items: liveRows.map((r) => {
+          let parsed: { role: string; content: string }[] = [];
+          try {
+            parsed = JSON.parse(r.messages) as { role: string; content: string }[];
+          } catch {
+            parsed = [];
+          }
+          const userTurns = parsed.filter((m) => m.role === "user").length;
+          const preview = parsed.find((m) => m.role === "user")?.content ?? parsed[0]?.content ?? "";
+          return {
+            id: r.id,
+            topic: r.scenario.slice(5),
+            userTurns,
+            preview: preview.slice(0, 90),
+            createdAt: r.createdAt.toISOString(),
+          };
+        }),
+      });
+    }
+
+    if (p === "/api/live/finish" && method === "POST") {
+      const body = await readBody(init);
+      const topic = typeof body.topic === "string" && body.topic.trim() ? body.topic.trim() : "free";
+      const rawTurns = Array.isArray(body.turns) ? body.turns : [];
+      const turns = rawTurns.filter(
+        (t): t is { role: "user" | "assistant"; text: string } =>
+          Boolean(
+            t &&
+              typeof t === "object" &&
+              ((t as { role?: unknown }).role === "user" || (t as { role?: unknown }).role === "assistant") &&
+              typeof (t as { text?: unknown }).text === "string" &&
+              (t as { text: string }).text.trim(),
+          ),
+      );
+      const userMessages = turns.filter((t) => t.role === "user").map((t) => t.text.trim());
+      if (userMessages.length < 2) {
+        return json({ saved: false, mistakes: [] });
+      }
+      const profile = await getActiveProfile();
+      if (!profile) return json({ saved: false, mistakes: [] });
+
+      const convo = await db.conversation.create({
+        data: {
+          profileId: profile.id,
+          scenario: `live:${topic}`,
+          messages: JSON.stringify(turns.map((t) => ({ role: t.role, content: t.text.trim() }))),
+          score: null,
+          feedbackSummary: null,
+        },
+      });
+
+      const mistakes: { original: string; corrected: string; type: string; explanationTr: string }[] = [];
+      if (!needsSetup()) {
+        try {
+          const targetLang = getTargetLanguage(profile.targetLanguage)?.name ?? "English";
+          const nativeLang = getLanguage(profile.nativeLanguage ?? "tr")?.name ?? "Turkish";
+          const RadarSchema = z.object({
+            mistakes: z
+              .array(
+                z.object({
+                  original: z.string(),
+                  corrected: z.string(),
+                  type: z.string(),
+                  explanationTr: z.string(),
+                }),
+              )
+              .max(3),
+          });
+          const transcript = userMessages.map((m, i) => `${i + 1}. ${m}`).join("\n");
+          const { data } = await callAITracked(
+            `Find up to 3 most important real grammar/word-choice mistakes in these spoken ${targetLang} learner sentences:\n${transcript}`,
+            RadarSchema,
+            {
+              system: `You are a supportive ${targetLang} coach for a ${nativeLang}-speaking learner. Ignore punctuation, capitalization, and speech-recognition quirks. Return ONLY JSON: {"mistakes":[{"original":"...","corrected":"...","type":"articles|prepositions|verb_tenses|word_order|pronouns|collocations|other","explanationTr":"1 short sentence in ${nativeLang}"}]}. Return {"mistakes":[]} if none.`,
+              model: "fast",
+              effort: "low",
+              maxTokens: 420,
+              task: "coach.reply",
+            },
+          );
+          for (const m of (data.mistakes ?? []).slice(0, 3)) {
+            const orig = m.original.trim();
+            const corr = m.corrected.trim();
+            if (!orig || !corr || orig.toLowerCase() === corr.toLowerCase()) continue;
+            const entry = {
+              original: orig,
+              corrected: corr,
+              type: m.type.trim() || "other",
+              explanationTr: m.explanationTr.trim(),
+            };
+            mistakes.push(entry);
+            await db.mistake.create({
+              data: {
+                profileId: profile.id,
+                original: entry.original,
+                corrected: entry.corrected,
+                type: entry.type,
+                explanationTr: entry.explanationTr,
+                source: "live",
+                conversationId: convo.id,
+              },
+            });
+          }
+          if (mistakes.length > 0) {
+            await db.conversation.update({
+              where: { id: convo.id },
+              data: { feedbackSummary: `${mistakes.length} hata tespit edildi` },
+            });
+          }
+        } catch {
+          // AI özet hatası sohbetin kaydedilmesini engellemez
+        }
+      }
+
+      return json({ saved: true, conversationId: convo.id, mistakes });
+    }
+
     return json({ error: `Bilinmeyen uç nokta: ${method} ${p}` }, 404);
   } catch (err) {
     return errorResponse(err);

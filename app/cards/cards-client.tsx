@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowRight, BookOpen, Loader2, MessageCircle, X } from "lucide-react";
+import { ArrowRight, BookOpen, Loader2, MessageCircle, Trash2, X } from "lucide-react";
 import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -449,12 +449,24 @@ function FlipCard({
           {/* Ön yüz */}
           <Card
             className={cn(
-              "flip-face cursor-pointer transition-shadow",
+              "flip-face relative cursor-pointer transition-shadow",
               !revealed ? "pointer-events-auto" : "pointer-events-none",
               swipeDir === "left" && "ring-2 ring-red-400/70",
               swipeDir === "right" && "ring-2 ring-green-500/70",
             )}
           >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onDelete();
+              }}
+              aria-label={t.delete}
+              title={t.delete}
+              className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full transition-colors"
+            >
+              <Trash2 className="size-4" />
+            </button>
             <CardContent className="flex min-h-64 flex-col items-center justify-center gap-4 py-8 text-center">
               <CardSymbol front={card.front} emoji={card.emoji} />
               <div className="flex items-center gap-3">
@@ -465,81 +477,85 @@ function FlipCard({
               </div>
               <Badge variant="secondary">{t.sources[card.source] ?? card.source}</Badge>
               <p className="text-muted-foreground mt-2 text-xs font-medium">{t.tapToFlip}</p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onDelete();
-                }}
-                className="text-muted-foreground hover:text-destructive text-xs underline"
-              >
-                {t.delete}
-              </button>
             </CardContent>
           </Card>
 
           {/* Arka yüz */}
           <Card
             className={cn(
-              "flip-face flip-back cursor-pointer transition-shadow",
+              "flip-face flip-back relative cursor-pointer transition-shadow",
               revealed ? "pointer-events-auto" : "pointer-events-none",
               swipeDir === "left" && "ring-2 ring-red-400/70",
               swipeDir === "right" && "ring-2 ring-green-500/70",
             )}
           >
-            <CardContent className="flex min-h-64 flex-col items-center justify-center gap-3.5 py-7 text-center">
-              <div className="flex items-center gap-2">
-                <span data-speak className="text-muted-foreground text-base font-semibold">
-                  {card.front}
-                </span>
-                <SpeakIcon text={card.front} tts={tts} t={t} />
-              </div>
-              <p className="text-2xl font-bold">{card.back}</p>
-              {card.example && (
-                <div className="bg-muted/50 flex w-full flex-col gap-1 rounded-xl px-3 py-2.5">
-                  <p className="text-foreground/90 flex items-start justify-center gap-2 text-sm italic">
-                    <span data-speak>{card.example}</span>
-                    <SpeakIcon text={card.example} tts={tts} t={t} />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onDelete();
+              }}
+              aria-label={t.delete}
+              title={t.delete}
+              className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full transition-colors"
+            >
+              <Trash2 className="size-4" />
+            </button>
+            {(() => {
+              const mWarn = card.back.match(/^(.*?)\s*\(\s*(⚠️[^)]+)\)\s*$/);
+              const cleanMeaning = mWarn ? mWarn[1].trim() : card.back;
+              const trapNote = mWarn ? mWarn[2].trim() : null;
+              return (
+                <CardContent className="flex min-h-64 flex-col items-center justify-center gap-3.5 py-7 text-center">
+                  <div className="flex items-center gap-2">
+                    <span data-speak className="text-muted-foreground text-base font-semibold">
+                      {card.front}
+                    </span>
+                    <SpeakIcon text={card.front} tts={tts} t={t} />
+                  </div>
+                  <p className="text-2xl font-bold leading-snug">{cleanMeaning}</p>
+                  {card.example && (
+                    <div className="bg-muted/50 flex w-full flex-col gap-1 rounded-xl px-3 py-2.5">
+                      <p className="text-foreground/90 flex items-start justify-center gap-2 text-sm italic">
+                        <span data-speak>{card.example}</span>
+                        <SpeakIcon text={card.example} tts={tts} t={t} />
+                      </p>
+                      {card.exampleTr && <p className="text-muted-foreground text-xs">{card.exampleTr}</p>}
+                    </div>
+                  )}
+                  {trapNote && (
+                    <div className="w-full rounded-xl bg-amber-500/12 px-3 py-1.5 text-xs font-medium text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-200">
+                      {trapNote}
+                    </div>
+                  )}
+                  <div className="border-border/60 grid w-full grid-cols-4 gap-2 border-t pt-3.5">
+                    {RATINGS.map((r) => (
+                      <button
+                        key={r.value}
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onRate(r.value);
+                        }}
+                        className={cn(
+                          "flex flex-col items-center rounded-lg border-2 px-1 py-2 text-sm transition-colors disabled:opacity-50",
+                          r.className,
+                        )}
+                      >
+                        <span className="font-medium">{t.ratings[r.value]}</span>
+                        <span className="text-muted-foreground text-xs">{card.intervals[r.value]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-muted-foreground text-center text-[11px] leading-snug">
+                    {t.ratings[1] === "Tekrar"
+                      ? "Unuttuysan «Tekrar», zorlanıp doğru bildiysen «Zor» seç."
+                      : `Choose “${t.ratings[1]}” if forgotten; “${t.ratings[2]}” only if recalled with effort.`}
                   </p>
-                  {card.exampleTr && <p className="text-muted-foreground text-xs">{card.exampleTr}</p>}
-                </div>
-              )}
-              <div className="grid w-full grid-cols-4 gap-2 pt-1">
-                {RATINGS.map((r) => (
-                  <button
-                    key={r.value}
-                    type="button"
-                    disabled={busy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void onRate(r.value);
-                    }}
-                    className={cn(
-                      "flex flex-col items-center rounded-lg border-2 px-1 py-2 text-sm transition-colors disabled:opacity-50",
-                      r.className,
-                    )}
-                  >
-                    <span className="font-medium">{t.ratings[r.value]}</span>
-                    <span className="text-muted-foreground text-xs">{card.intervals[r.value]}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-muted-foreground text-center text-[11px] leading-snug">
-                {t.ratings[1] === "Tekrar"
-                  ? "Unuttuysan «Tekrar», zorlanıp doğru bildiysen «Zor» seç."
-                  : `Choose “${t.ratings[1]}” if forgotten; “${t.ratings[2]}” only if recalled with effort.`}
-              </p>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onDelete();
-                }}
-                className="text-muted-foreground hover:text-destructive text-xs underline"
-              >
-                {t.delete}
-              </button>
-            </CardContent>
+                </CardContent>
+              );
+            })()}
           </Card>
         </div>
       </div>

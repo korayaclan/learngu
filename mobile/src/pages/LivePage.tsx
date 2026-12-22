@@ -4,12 +4,15 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Captions,
+  Check,
+  History,
   KeyRound,
   Languages,
   Loader2,
   Mic,
   MicOff,
   PhoneOff,
+  Plus,
   Volume2,
   X,
 } from "lucide-react";
@@ -24,6 +27,8 @@ import { useSpeechSynthesis } from "../hooks/use-speech-synthesis";
 type LivePhase = "idle" | "listening" | "ready" | "thinking" | "speaking";
 type TopicId = "free" | "cafe" | "travel" | "job";
 type LiveTurn = { id: number; role: "user" | "assistant"; text: string; translation?: string };
+type LiveMistake = { original: string; corrected: string; type: string; explanationTr: string };
+type LiveHistoryItem = { id: number; topic: string; userTurns: number; preview: string; createdAt: string };
 
 const TOPICS: { id: TopicId; icon: string; tr: string; en: string; descTr: string; descEn: string }[] = [
   { id: "free", icon: "💬", tr: "Serbest Sohbet", en: "Free Chat", descTr: "Günlük konular", descEn: "Everyday topics" },
@@ -91,6 +96,13 @@ export function LivePage() {
   const [translatingId, setTranslatingId] = useState<number | null>(null);
   const [silenceMs, setSilenceMsState] = useState<number>(() => readSavedSilenceMs());
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<LiveHistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryMistakes, setSummaryMistakes] = useState<LiveMistake[]>([]);
+  const [summarySaved, setSummarySaved] = useState(false);
+  const [addedMistakeIdx, setAddedMistakeIdx] = useState<Record<number, boolean>>({});
 
   const activeRef = useRef(false);
   const runIdRef = useRef(0);
@@ -310,18 +322,87 @@ export function LivePage() {
     await requestAIReply(text, runId);
   };
 
-  const endCall = useCallback(() => {
-    activeRef.current = false;
-    runIdRef.current += 1;
-    translateGenRef.current += 1;
-    clearSilenceTimer();
-    stt.stop();
-    tts.stop();
-    setInterimText("");
-    setTranslating(false);
-    setTranslatingId(null);
-    setPhase("idle");
-  }, [stt, tts, clearSilenceTimer]);
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await fetch("/api/live/history");
+      if (!res.ok) return;
+      const data = (await res.json()) as { items?: LiveHistoryItem[] };
+      setHistory(data.items ?? []);
+    } catch {
+      // sessiz geç
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
+
+  const addMistakeToCards = useCallback(
+    async (idx: number, m: LiveMistake) => {
+      if (addedMistakeIdx[idx]) return;
+      try {
+        const res = await fetch("/api/cards", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            word: m.corrected,
+            back: `${isTr ? "Doğrusu" : "Correction"}: ${m.original}`,
+            example: "",
+            source: "mistake",
+          }),
+        });
+        if (res.ok) {
+          setAddedMistakeIdx((prev) => ({ ...prev, [idx]: true }));
+        }
+      } catch {
+        // sessiz geç
+      }
+    },
+    [addedMistakeIdx, isTr],
+  );
+
+  const endCall = useCallback(
+    (skipSummary = false) => {
+      const snapshot = turnsRef.current;
+      const userCount = snapshot.filter((t) => t.role === "user").length;
+      activeRef.current = false;
+      runIdRef.current += 1;
+      translateGenRef.current += 1;
+      clearSilenceTimer();
+      stt.stop();
+      tts.stop();
+      setInterimText("");
+      setTranslating(false);
+      setTranslatingId(null);
+      setPhase("idle");
+
+      if (!skipSummary && userCount >= 2) {
+        setSummaryOpen(true);
+        setSummaryLoading(true);
+        setSummaryMistakes([]);
+        setSummarySaved(false);
+        setAddedMistakeIdx({});
+        void fetch("/api/live/finish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: topicRef.current,
+            turns: snapshot.map((t) => ({ role: t.role, text: t.text })),
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) return;
+            const data = (await res.json()) as { saved?: boolean; mistakes?: LiveMistake[] };
+            setSummarySaved(Boolean(data.saved));
+            setSummaryMistakes(data.mistakes ?? []);
+            if (data.saved) void loadHistory();
+          })
+          .catch(() => {})
+          .finally(() => setSummaryLoading(false));
+      }
+    },
+    [stt, tts, clearSilenceTimer, loadHistory],
+  );
 
   useEffect(() => {
     return () => {
@@ -550,7 +631,7 @@ export function LivePage() {
         <button
           type="button"
           onClick={() => {
-            endCall();
+            endCall(true);
             router.push("/");
           }}
           aria-label={isTr ? "Geri" : "Back"}
@@ -725,6 +806,48 @@ export function LivePage() {
                 })}
               </div>
             </div>
+            {history.length > 0 && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((v) => !v)}
+                  className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-[11px] font-semibold"
+                >
+                  <History className="size-3.5" />
+                  <span>
+                    {isTr ? `Son Sohbetler (${history.length})` : `Recent Chats (${history.length})`}
+                  </span>
+                </button>
+                {showHistory && (
+                  <div className="mt-2 flex max-h-36 flex-col gap-1.5 overflow-y-auto">
+                    {history.map((h) => {
+                      const tMeta = TOPICS.find((x) => x.id === h.topic) ?? TOPICS[0];
+                      return (
+                        <div
+                          key={h.id}
+                          className="bg-card/80 ring-foreground/8 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] ring-1"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold">
+                              {tMeta.icon} {isTr ? tMeta.tr : tMeta.en} · {h.userTurns} {isTr ? "tur" : "turns"}
+                            </p>
+                            {h.preview && (
+                              <p className="text-muted-foreground truncate">“{h.preview}”</p>
+                            )}
+                          </div>
+                          <span className="text-muted-foreground shrink-0 text-[10px]">
+                            {new Date(h.createdAt).toLocaleDateString(isTr ? "tr-TR" : "en-US", {
+                              day: "numeric",
+                              month: "short",
+                            })}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             {!stt.supported && (
               <p className="text-muted-foreground flex items-center justify-center gap-1.5 pt-1 text-xs">
                 <MicOff className="size-3.5" />
@@ -915,7 +1038,7 @@ export function LivePage() {
             <div className="flex flex-col items-center gap-1.5">
               <button
                 type="button"
-                onClick={endCall}
+                onClick={() => endCall(false)}
                 aria-label={isTr ? "Bitir" : "End"}
                 className="inline-flex size-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg shadow-red-500/30 transition-all hover:bg-red-600 active:scale-95"
               >
@@ -926,6 +1049,102 @@ export function LivePage() {
               </span>
             </div>
           </footer>
+        </div>
+      )}
+
+      {/* Oturum Sonu Hata Radarı (M2) */}
+      {summaryOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-card ring-foreground/10 flex max-h-[85dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-3xl p-5 shadow-2xl ring-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold">
+                {isTr ? "Oturum Sonu · Hata Radarı" : "Session Summary · Mistake Radar"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSummaryOpen(false)}
+                aria-label={isTr ? "Kapat" : "Close"}
+                className="text-muted-foreground hover:text-foreground inline-flex size-8 items-center justify-center rounded-full"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            {summaryLoading ? (
+              <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+                <Loader2 className="size-4 animate-spin" />
+                <span>
+                  {isTr ? "Konuşman kaydediliyor ve hatalar taranıyor…" : "Saving chat & scanning mistakes…"}
+                </span>
+              </div>
+            ) : (
+              <>
+                <p className="text-muted-foreground text-xs">
+                  {summarySaved
+                    ? isTr
+                      ? "Konuşman geçmişe kaydedildi."
+                      : "Your conversation was saved to history."
+                    : isTr
+                      ? "Özet oluşturulamadı."
+                      : "Could not build summary."}
+                </p>
+                {summaryMistakes.length === 0 ? (
+                  <p className="rounded-2xl bg-emerald-500/10 p-3.5 text-center text-sm font-medium text-emerald-800 dark:text-emerald-300">
+                    {isTr
+                      ? "Harika! Bu oturumda belirgin bir hata yakalanmadı."
+                      : "Great job! No major mistakes stood out in this session."}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {summaryMistakes.map((m, idx) => {
+                      const added = Boolean(addedMistakeIdx[idx]);
+                      return (
+                        <div
+                          key={idx}
+                          className="bg-muted/50 ring-foreground/8 flex flex-col gap-1.5 rounded-2xl p-3 text-xs ring-1"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="leading-snug">
+                                <span className="text-red-600 line-through dark:text-red-400">{m.original}</span>
+                                <span className="text-muted-foreground mx-1.5">→</span>
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                  {m.corrected}
+                                </span>
+                              </p>
+                              {m.explanationTr && (
+                                <p className="text-muted-foreground leading-relaxed">{m.explanationTr}</p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={added}
+                              onClick={() => void addMistakeToCards(idx, m)}
+                              className={cn(
+                                "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                                added
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-card ring-foreground/15 hover:bg-accent ring-1",
+                              )}
+                            >
+                              {added ? <Check className="size-3" /> : <Plus className="size-3" />}
+                              <span>{added ? (isTr ? "Eklendi" : "Added") : isTr ? "Kart" : "Card"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSummaryOpen(false)}
+                  className={cn(buttonVariants({ size: "lg" }), "mt-1 w-full rounded-full")}
+                >
+                  {isTr ? "Tamam" : "Done"}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
     </main>
