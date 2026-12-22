@@ -523,6 +523,11 @@ function FlipCard({
                   </button>
                 ))}
               </div>
+              <p className="text-muted-foreground text-center text-[11px] leading-snug">
+                {t.ratings[1] === "Tekrar"
+                  ? "Unuttuysan «Tekrar», zorlanıp doğru bildiysen «Zor» seç."
+                  : `Choose “${t.ratings[1]}” if forgotten; “${t.ratings[2]}” only if recalled with effort.`}
+              </p>
               <button
                 type="button"
                 onClick={(e) => {

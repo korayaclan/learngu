@@ -19,7 +19,16 @@ export const DAILY_NEW_LIMIT = 30;
 /** Başka kart kalmayınca, birkaç dakika sonra sırası gelecek öğrenme kartlarını öne al. */
 const LEARN_AHEAD_MS = 20 * 60 * 1000;
 
-const scheduler = fsrs(generatorParameters({ enable_fuzz: true, request_retention: 0.9 }));
+const schedulerCache = new Map<number, ReturnType<typeof fsrs>>();
+function getScheduler(raw?: number | null) {
+  const r = raw === 0.85 || raw === 0.93 ? raw : 0.9;
+  let s = schedulerCache.get(r);
+  if (!s) {
+    s = fsrs(generatorParameters({ enable_fuzz: true, request_retention: r }));
+    schedulerCache.set(r, s);
+  }
+  return s;
+}
 
 const State = { New: 0, Learning: 1, Review: 2, Relearning: 3 } as const;
 
@@ -55,8 +64,8 @@ function formatInterval(from: Date, to: Date, u: Messages["interval"]) {
   return `${(days / 365).toFixed(1)} ${u.year}`;
 }
 
-function toDTO(c: Card, now: Date, u: Messages["interval"]): CardDTO {
-  const preview = scheduler.repeat(toFsrs(c), now);
+function toDTO(c: Card, now: Date, u: Messages["interval"], retention?: number | null): CardDTO {
+  const preview = getScheduler(retention).repeat(toFsrs(c), now);
   const grades = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[];
   const intervals = Object.fromEntries(
     grades.map((g) => [g, formatInterval(now, preview[g].card.due, u)]),
@@ -77,7 +86,8 @@ function toDTO(c: Card, now: Date, u: Messages["interval"]): CardDTO {
 /** Sıradaki kart ve sayaçlar. Öncelik: öğrenme → tekrar → yeni → (öne alınan) öğrenme. */
 export async function getQueue(now = new Date()): Promise<QueueDTO> {
   const today = startOfToday(now);
-  const profileId = await getProfileId();
+  const profile = await getProfile();
+  const profileId = profile.id;
   const [learningDue, reviewDue, newToday, newAvailable, totalCards] = await Promise.all([
     db.card.findMany({
       where: { profileId, state: { in: [State.Learning, State.Relearning] }, due: { lte: now } },
@@ -118,7 +128,7 @@ export async function getQueue(now = new Date()): Promise<QueueDTO> {
   }
 
   return {
-    card: next ? toDTO(next, now, (await getT()).interval) : null,
+    card: next ? toDTO(next, now, (await getT()).interval, profile.requestRetention) : null,
     counts: { learning: learningDue.length, review: reviewDue.length, new: newCount },
     newToday,
     newLimit: DAILY_NEW_LIMIT,
@@ -132,7 +142,8 @@ export type TypingReview = { typed: string };
 
 /** Kartı puanla (1 Tekrar, 2 Zor, 3 İyi, 4 Kolay) ve bir sonraki tekrarı planla. */
 export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Date(), typing?: TypingReview) {
-  const profileId = await getProfileId();
+  const profile = await getProfile();
+  const profileId = profile.id;
   const card = await db.card.findUniqueOrThrow({ where: { id, profileId } });
   // Yazarak modda ilk deneme 1–2 harf yanlışsa ("recieve") yazım hatası olarak kaydedilir.
   // Tamamen farklı bir kelime yazım hatası değil, bilmemektir: puanda zaten "Tekrar" olarak var.
@@ -150,7 +161,7 @@ export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Da
       },
     });
   }
-  const { card: next } = scheduler.next(toFsrs(card), now, rating as Grade);
+  const { card: next } = getScheduler(profile.requestRetention).next(toFsrs(card), now, rating as Grade);
   await db.card.update({
     where: { id, profileId },
     data: {

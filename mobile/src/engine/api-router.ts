@@ -671,14 +671,44 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
 
     if (p === "/api/profile/goal" && method === "POST") {
       const body = await readBody(init);
-      const goal = normalizeLearningGoal(typeof body.learningGoal === "string" ? body.learningGoal : null);
       const profile = await getActiveProfile();
       if (!profile) return json({ error: "Aktif profil bulunamadı." }, 404);
-      await db.profile.update({
-        where: { id: profile.id },
-        data: { learningGoal: goal },
+      const data: { learningGoal?: string; requestRetention?: number } = {};
+      if (typeof body.learningGoal === "string") {
+        data.learningGoal = normalizeLearningGoal(body.learningGoal);
+      }
+      if (typeof body.requestRetention === "number") {
+        data.requestRetention =
+          body.requestRetention === 0.85 || body.requestRetention === 0.93 ? body.requestRetention : 0.9;
+      }
+      if (Object.keys(data).length > 0) {
+        await db.profile.update({ where: { id: profile.id }, data });
+      }
+      return json({
+        learningGoal: data.learningGoal ?? normalizeLearningGoal(profile.learningGoal),
+        requestRetention: data.requestRetention ?? (profile.requestRetention === 0.85 || profile.requestRetention === 0.93 ? profile.requestRetention : 0.9),
       });
-      return json({ learningGoal: goal });
+    }
+
+    if (p === "/api/mistakes" && method === "GET") {
+      const profile = await getActiveProfile();
+      if (!profile) return json({ items: [] });
+      const rows = await db.mistake.findMany({
+        where: { profileId: profile.id },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      });
+      return json({
+        items: rows.map((r) => ({
+          id: r.id,
+          original: r.original,
+          corrected: r.corrected,
+          type: r.type,
+          explanationTr: r.explanationTr,
+          source: r.source,
+          createdAt: r.createdAt.toISOString(),
+        })),
+      });
     }
 
     if (p === "/api/live/translate" && method === "POST") {

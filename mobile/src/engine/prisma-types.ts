@@ -10,6 +10,7 @@ export interface Profile {
   levelProgress: number;
   dailyGoalMinutes: number;
   learningGoal?: string | null;
+  requestRetention?: number | null;
   streakDays: number;
   lastStudyDate: Date | null;
   placementDone: boolean;

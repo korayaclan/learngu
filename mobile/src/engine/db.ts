@@ -464,6 +464,7 @@ function applyDefaults(table: TableName, data: Record<string, unknown>, id: numb
         levelProgress: 0,
         dailyGoalMinutes: 30,
         learningGoal: "general",
+        requestRetention: 0.9,
         streakDays: 0,
         lastStudyDate: null,
         placementDone: false,

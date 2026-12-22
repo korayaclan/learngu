@@ -1,28 +1,46 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Check, Plus } from "lucide-react";
 import { useLocale, useT } from "@/components/i18n-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { api } from "@/lib/api-client";
 import { BLOCKS, TEST_BLOCK, blockTitle as blockTitleOf } from "@/lib/blocks";
 import { getProgress } from "@/lib/dashboard";
 import { INTL_LOCALE, type Messages } from "@/lib/i18n";
+import { mistakeLabel } from "@/lib/mistake-types";
 import { useMobileRouter } from "../router";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1"];
 const GOAL = "B2";
 
 type ProgressData = Awaited<ReturnType<typeof getProgress>>;
+type MistakeRow = {
+  id: number;
+  original: string;
+  corrected: string;
+  type: string;
+  explanationTr: string;
+  source: string;
+  createdAt: string;
+};
 
 export function ProgressPage() {
   const { refreshKey } = useMobileRouter();
   const locale = useLocale();
   const m = useT();
   const [p, setP] = useState<ProgressData | null>(null);
+  const [mistakes, setMistakes] = useState<MistakeRow[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     getProgress()
       .then((res) => {
         if (!cancelled) setP(res);
+      })
+      .catch(() => {});
+    api<{ items: MistakeRow[] }>("/api/mistakes")
+      .then((res) => {
+        if (!cancelled) setMistakes(res.items ?? []);
       })
       .catch(() => {});
     return () => {
@@ -70,6 +88,7 @@ export function ProgressPage() {
 
       <WeekChart week={p.week} m={m} />
       <TopMistakes items={p.topMistakes} total={p.mistakeTotal} t={t} />
+      <MistakeLog items={mistakes} locale={locale} />
       <p className="text-muted-foreground text-center text-xs">{t.footer(p.conversations, p.cards.learning, p.cards.new)}</p>
     </main>
   );
@@ -269,6 +288,167 @@ function TopMistakes({
               </Link>
               {t.mistakesTotalAfter}
             </p>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function MistakeLog({ items, locale }: { items: MistakeRow[]; locale: string }) {
+  const isTr = locale === "tr";
+  const [filter, setFilter] = useState<string>("all");
+  const [expanded, setExpanded] = useState(false);
+  const [addedIds, setAddedIds] = useState<Record<number, boolean>>({});
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const types = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of items) counts.set(row.type, (counts.get(row.type) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [items]);
+
+  const filtered = useMemo(
+    () => (filter === "all" ? items : items.filter((r) => r.type === filter)),
+    [items, filter],
+  );
+  const visible = expanded ? filtered : filtered.slice(0, 12);
+
+  async function addMistakeCard(row: MistakeRow) {
+    if (addedIds[row.id] || busyId !== null) return;
+    setBusyId(row.id);
+    try {
+      const prefix = row.type === "spelling" ? (isTr ? "Yazım" : "Spelling") : isTr ? "Doğrusu" : "Correction";
+      await api("/api/cards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          word: row.corrected,
+          back: `${prefix}: ${row.original}`,
+          example: "",
+          source: "mistake",
+        }),
+      });
+      setAddedIds((prev) => ({ ...prev, [row.id]: true }));
+    } catch {
+      // Kart zaten mevcutsa veya eklenemediyse sessizce geç
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          {isTr ? "Hata Defteri" : "Mistake Log"}
+          {items.length > 0 && (
+            <span className="text-muted-foreground ml-2 text-xs font-normal">({items.length})</span>
+          )}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {items.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            {isTr
+              ? "Konuşma koçu ve alıştırmalardaki hataların burada birikir."
+              : "Mistakes from coach chats and exercises will appear here."}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className={
+                  filter === "all"
+                    ? "bg-primary text-primary-foreground rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    : "bg-muted text-muted-foreground hover:text-foreground rounded-full px-2.5 py-1 text-[11px] font-medium"
+                }
+              >
+                {isTr ? `Tümü (${items.length})` : `All (${items.length})`}
+              </button>
+              {types.map(([type, count]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setFilter(type)}
+                  className={
+                    filter === type
+                      ? "bg-primary text-primary-foreground rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                      : "bg-muted text-muted-foreground hover:text-foreground rounded-full px-2.5 py-1 text-[11px] font-medium"
+                  }
+                >
+                  {mistakeLabel(type, isTr ? "tr" : "en")} ({count})
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {visible.map((row) => {
+                const isAdded = Boolean(addedIds[row.id]);
+                const dateLabel = new Date(row.createdAt).toLocaleDateString(
+                  INTL_LOCALE[locale as keyof typeof INTL_LOCALE] ?? "tr-TR",
+                  { day: "numeric", month: "short" },
+                );
+                return (
+                  <div
+                    key={row.id}
+                    className="bg-muted/40 ring-foreground/8 flex flex-col gap-1.5 rounded-xl p-3 text-xs ring-1"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="leading-snug">
+                          <span className="text-red-600 line-through dark:text-red-400">{row.original}</span>
+                          <span className="text-muted-foreground mx-1.5">→</span>
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            {row.corrected}
+                          </span>
+                        </p>
+                        {row.explanationTr && (
+                          <p className="text-muted-foreground leading-relaxed">{row.explanationTr}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isAdded || busyId === row.id}
+                        onClick={() => void addMistakeCard(row)}
+                        className={
+                          isAdded
+                            ? "inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                            : "bg-card ring-foreground/15 hover:bg-accent inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ring-1 transition-colors disabled:opacity-50"
+                        }
+                      >
+                        {isAdded ? <Check className="size-3" /> : <Plus className="size-3" />}
+                        <span>{isAdded ? (isTr ? "Eklendi" : "Added") : isTr ? "Kart" : "Card"}</span>
+                      </button>
+                    </div>
+                    <div className="text-muted-foreground flex items-center gap-2 text-[10px]">
+                      <span className="bg-background/80 rounded-full px-2 py-0.5 font-medium">
+                        {mistakeLabel(row.type, isTr ? "tr" : "en")}
+                      </span>
+                      <span>{dateLabel}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {filtered.length > 12 && (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="text-primary self-center text-xs font-semibold hover:underline"
+              >
+                {expanded
+                  ? isTr
+                    ? "Daha az göster"
+                    : "Show less"
+                  : isTr
+                    ? `Tümünü göster (${filtered.length})`
+                    : `Show all (${filtered.length})`}
+              </button>
+            )}
           </>
         )}
       </CardContent>

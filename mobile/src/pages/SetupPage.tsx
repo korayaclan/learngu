@@ -85,6 +85,7 @@ export function SetupPage() {
   const [updateError, setUpdateError] = useState<string | null>(null);
 
   const [learningGoal, setLearningGoal] = useState<LearningGoal>("general");
+  const [requestRetention, setRequestRetention] = useState<number>(0.9);
 
   useEffect(() => {
     void getInstalledVersion().then(setInstalled);
@@ -94,6 +95,7 @@ export function SetupPage() {
     const syncGoal = () => {
       void getActiveProfile().then((p) => {
         setLearningGoal(normalizeLearningGoal(p?.learningGoal));
+        setRequestRetention(p?.requestRetention === 0.85 || p?.requestRetention === 0.93 ? p.requestRetention : 0.9);
       });
     };
     syncGoal();
@@ -111,6 +113,21 @@ export function SetupPage() {
       });
       window.dispatchEvent(new Event("learngu:profile-changed"));
       setNotice(isTr ? "Öğrenme hedefi güncellendi." : "Learning goal updated.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function handleSelectRetention(next: number) {
+    setRequestRetention(next);
+    try {
+      await api("/api/profile/goal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestRetention: next }),
+      });
+      window.dispatchEvent(new Event("learngu:profile-changed"));
+      setNotice(isTr ? "Tekrar yoğunluğu güncellendi." : "Retention target updated.");
     } catch (e) {
       setError((e as Error).message);
     }
@@ -671,6 +688,45 @@ export function SetupPage() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="border-t pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">
+                {isTr ? "Tekrar Yoğunluğu (FSRS)" : "Retention Target (FSRS)"}
+              </span>
+              <div className="bg-muted inline-flex items-center gap-0.5 rounded-full p-0.5">
+                {(
+                  [
+                    [0.85, isTr ? "Hafif %85" : "Light 85%"],
+                    [0.9, isTr ? "Dengeli %90" : "Balanced 90%"],
+                    [0.93, isTr ? "Yoğun %93" : "Intense 93%"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => void handleSelectRetention(val)}
+                    className={
+                      requestRetention === val
+                        ? "bg-primary text-primary-foreground rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors"
+                        : "text-muted-foreground hover:text-foreground rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors"
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-muted-foreground mt-1 text-[11px]">
+              {requestRetention === 0.93
+                ? isTr
+                  ? "%93 daha sık tekrar yaptırır; günlük kart yükü belirgin artar."
+                  : "93% schedules reviews more often and increases daily workload."
+                : isTr
+                  ? "Önerilen: Dengeli %90. Yeni ve sonraki tekrar aralıklarına uygulanır."
+                  : "Recommended: Balanced 90%. Applies to upcoming card schedules."}
+            </p>
           </div>
         </CardContent>
       </Card>
