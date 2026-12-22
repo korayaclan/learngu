@@ -463,6 +463,7 @@ function applyDefaults(table: TableName, data: Record<string, unknown>, id: numb
         cefrLevel: "A2",
         levelProgress: 0,
         dailyGoalMinutes: 30,
+        learningGoal: "general",
         streakDays: 0,
         lastStudyDate: null,
         placementDone: false,

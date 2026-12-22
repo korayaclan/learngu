@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Language } from "@/lib/languages";
 import { examplesNote, nativeLanguageRule } from "@/lib/prompts/lang";
 import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
+import { getLearningGoalMeta } from "@/lib/learning-goal";
 
 const EMOJI_RULE =
   "A single emoji ONLY if it is a direct, exact visual match for the word itself (e.g. printer -> 🖨️, apple -> 🍎, dog -> 🐶). NEVER substitute a related or similar object (e.g. NEVER use chair 🪑 for desk, NEVER use phone for laptop). Return empty string \"\" if abstract or no exact emoji exists.";
@@ -42,15 +43,22 @@ ${nativeLanguageRule(lang)}${examplesNote(lang)}${targetFieldRule(t)}`,
   };
 }
 
-export function buildCardPrompt(word: string, cefrLevel: string, lang: Language, t: TargetPack) {
+export function buildCardPrompt(
+  word: string,
+  cefrLevel: string,
+  lang: Language,
+  t: TargetPack,
+  learningGoal?: string | null,
+) {
   const L = lang.name;
   const T = t.name;
+  const goal = getLearningGoalMeta(learningGoal);
   return {
-    system: `You create vocabulary flashcards for a ${L}-speaking software developer learning ${T} (level ${cefrLevel}, goal B2).
+    system: `You create vocabulary flashcards for a ${L}-speaking ${goal.learnerRole} learning ${T} (level ${cefrLevel}, goal B2).
 Answer with ONE JSON object:
 - "front": the word or phrase in ${T}, in its ${t.card.baseForm}. Fix obvious typos and missing accents. If the learner typed a ${L}${t.code === "en" ? "" : " (or English)"} word, put its most common ${T} equivalent here.
 - "back": its short, natural ${L} meaning. If it has 2-3 common meanings, list them separated by commas.
-- "example": one natural ${T} sentence using it, at ${cefrLevel}-B2 level, preferably about work, tech or daily life abroad. It must contain the word itself.
+- "example": one natural ${T} sentence using it, at ${cefrLevel}-B2 level, preferably about ${goal.cardDomain}. It must contain the word itself.
 - "exampleTr": the example sentence translated into natural ${L} (a full sentence, not word by word).
 - "emoji": ${EMOJI_RULE}
   A wrong picture teaches the wrong meaning, so leave it empty when in doubt. Never use more than one emoji.

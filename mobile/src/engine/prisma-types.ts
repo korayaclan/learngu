@@ -9,6 +9,7 @@ export interface Profile {
   cefrLevel: string;
   levelProgress: number;
   dailyGoalMinutes: number;
+  learningGoal?: string | null;
   streakDays: number;
   lastStudyDate: Date | null;
   placementDone: boolean;

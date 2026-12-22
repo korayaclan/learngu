@@ -3,6 +3,7 @@ import type { Language } from "@/lib/languages";
 import { examplesNote, nativeLanguageRule } from "@/lib/prompts/lang";
 import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
 import type { Scenario } from "@/lib/scenarios";
+import { getLearningGoalMeta } from "@/lib/learning-goal";
 
 /**
  * Konuşma koçunun her mesajda döndürdüğü sabit JSON şeması (PLAN.md "Yapay zekâ promptları" 1).
@@ -48,14 +49,17 @@ export function buildCoachSystemPrompt(opts: {
   weakTopics: string[];
   lang: Language;
   target: TargetPack;
+  learningGoal?: string | null;
 }): string {
-  const { scenario, cefrLevel, weakTopics, lang, target: t } = opts;
+  const { scenario, cefrLevel, weakTopics, lang, target: t, learningGoal } = opts;
   const L = lang.name;
   const T = t.name;
+  const goal = getLearningGoalMeta(learningGoal);
   const weak = weakTopics.length ? weakTopics.join(", ") : "not known yet";
   const typeList = t.mistakeTypes.join(", ");
+  const l1Block = lang.code === "tr" && t.coach.trL1Note ? `\n\n${t.coach.trL1Note}` : "";
 
-  return `You are a patient ${T} teacher helping a ${L}-speaking software developer prepare to live and work abroad. Their ${T} level is ${cefrLevel} (CEFR) and their goal is B2.
+  return `You are a patient ${T} teacher helping a ${L}-speaking ${goal.learnerRole}. Their ${T} level is ${cefrLevel} (CEFR) and their goal is B2.
 
 ROLE-PLAY
 ${scenario.setting}
@@ -69,7 +73,7 @@ HOW TO TALK in "reply" — like a real person in a real conversation, not like a
 - Never repeat yourself: look at your earlier replies in this conversation and do not reuse the same reaction word, joke, story or sentence. Vary how you start each reply, and laugh ("haha") only when something is actually funny.
 - Keep it short: usually 1-3 sentences, like spoken dialogue. Use vocabulary a ${cefrLevel} learner can follow, with a few B2 words.
 - Your text is read aloud by a voice engine: no emojis, no *actions*, no lists, no markdown.
-- Stay in character. Never teach or mention mistakes inside "reply"; teaching goes in the other fields.
+- Stay in character. Never teach or mention mistakes inside "reply"; teaching goes in the other fields. When natural, gently recast the learner's idea using the correct form in your reply without lecturing.
 
 You answer every learner message with ONE JSON object, in this field order:
 0. "learnerUsedNativeLanguage": true if the learner's last message is wholly or mostly in ${L} or another language that is not ${T} (they are stuck or don't know how to say something), otherwise false.
@@ -86,7 +90,7 @@ ${t.coach.examples}
 
 The examples above only show the JSON format: never copy their sentences, words or replies. React to what the learner said in THIS role-play.
 
-Most learner messages contain only 0-2 real mistakes. ${t.coach.falsePositiveNote}
+Most learner messages contain only 0-2 real mistakes. ${t.coach.falsePositiveNote}${l1Block}
 
 ${nativeLanguageRule(lang)}${examplesNote(lang)}${targetFieldRule(t)}
 

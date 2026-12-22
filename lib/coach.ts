@@ -64,6 +64,7 @@ export async function sendMessage(conversationId: number, text: string) {
       weakTopics,
       lang: getLanguage(profile.nativeLanguage),
       target,
+      learningGoal: profile.learningGoal,
     }),
     history: toHistory(messages),
     task: "coach.reply" as const,

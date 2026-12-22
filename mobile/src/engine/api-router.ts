@@ -9,6 +9,7 @@ import {
   startBgTask,
 } from "./bg-tasks";
 import { db } from "./db";
+import { getLearningGoalMeta, normalizeLearningGoal } from "@/lib/learning-goal";
 import {
   getActiveProfile,
   getProfile,
@@ -639,15 +640,23 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       if (!prompt) return json({ error: "Boş mesaj." }, 400);
 
       const LiveReplySchema = z.object({ reply: z.string() });
+      const goalMeta = getLearningGoalMeta(profile?.learningGoal);
+      const isTrToEn = targetLang === "English" && nativeLang === "Turkish";
       const system = [
         `You are ${roleDesc}.`,
         `Speak strictly in ${targetLang} at CEFR ${level} level.`,
+        goalMeta.liveContext,
         `This is a live spoken voice call: reply in 1 to 2 short, natural spoken sentences (max ~30 words total).`,
         `Do NOT use markdown, emojis, bullet points, or long grammar explanations.`,
+        isTrToEn
+          ? `The user is a Turkish speaker: watch gently for classic Turkish→English slips (missing a/an/the, in/on/at, "there is" vs "has", he/she, false friends, "I want" vs "I'd like"). Never lecture — just subtly model the natural correct phrasing inside your reply (gentle recast).`
+          : "",
         `End with a simple natural follow-up question to keep the conversation flowing.`,
         `If the user clearly asks for help or meaning in ${nativeLang}, briefly clarify in one short sentence and continue in ${targetLang}.`,
         `Respond ONLY with JSON: {"reply": "..."}.`,
-      ].join(" ");
+      ]
+        .filter(Boolean)
+        .join(" ");
 
       const { data } = await callAITracked(prompt, LiveReplySchema, {
         system,
@@ -658,6 +667,18 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
         task: "coach.reply",
       });
       return json({ reply: data.reply.trim() });
+    }
+
+    if (p === "/api/profile/goal" && method === "POST") {
+      const body = await readBody(init);
+      const goal = normalizeLearningGoal(typeof body.learningGoal === "string" ? body.learningGoal : null);
+      const profile = await getActiveProfile();
+      if (!profile) return json({ error: "Aktif profil bulunamadı." }, 404);
+      await db.profile.update({
+        where: { id: profile.id },
+        data: { learningGoal: goal },
+      });
+      return json({ learningGoal: goal });
     }
 
     if (p === "/api/live/translate" && method === "POST") {

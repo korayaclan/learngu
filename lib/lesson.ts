@@ -148,6 +148,7 @@ export async function createLesson(topic?: string) {
     recentWords: recentCards.map((c) => c.front),
     lang: getLanguage(profile.nativeLanguage),
     target,
+    learningGoal: profile.learningGoal,
   });
   const { data, callId } = await callAITracked(prompt, LessonSchema, {
     system,

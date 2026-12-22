@@ -10,7 +10,9 @@ import { Input } from "@/components/ui/input";
 import { ThemedSelect } from "@/components/ui/themed-select";
 import { api } from "@/lib/api-client";
 import { LANGUAGES } from "@/lib/languages";
+import { LEARNING_GOALS, normalizeLearningGoal, type LearningGoal } from "@/lib/learning-goal";
 import { exportDatabaseSnapshot, importDatabaseSnapshot } from "../engine/db";
+import { getActiveProfile } from "../engine/profile";
 import { ANTHROPIC_MODELS, MOBILE_AI_PRESETS, type MobileOpenAIPreset } from "../engine/settings";
 import { useTheme, type ThemeMode } from "../engine/theme";
 import {
@@ -82,9 +84,37 @@ export function SetupPage() {
   const [updateProgress, setUpdateProgress] = useState(0);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
+  const [learningGoal, setLearningGoal] = useState<LearningGoal>("general");
+
   useEffect(() => {
     void getInstalledVersion().then(setInstalled);
   }, []);
+
+  useEffect(() => {
+    const syncGoal = () => {
+      void getActiveProfile().then((p) => {
+        setLearningGoal(normalizeLearningGoal(p?.learningGoal));
+      });
+    };
+    syncGoal();
+    window.addEventListener("learngu:profile-changed", syncGoal);
+    return () => window.removeEventListener("learngu:profile-changed", syncGoal);
+  }, []);
+
+  async function handleSelectGoal(next: LearningGoal) {
+    setLearningGoal(next);
+    try {
+      await api("/api/profile/goal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ learningGoal: next }),
+      });
+      window.dispatchEvent(new Event("learngu:profile-changed"));
+      setNotice(isTr ? "Öğrenme hedefi güncellendi." : "Learning goal updated.");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -602,6 +632,48 @@ export function SetupPage() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <div>
+            <h2 className="font-semibold">🎯 {isTr ? "Öğrenme Hedefi" : "Learning Goal"}</h2>
+            <p className="text-muted-foreground text-xs">
+              {isTr
+                ? "Konuşma koçu, dersler, kelime örnekleri ve canlı sohbet bu hedefe göre uyarlanır."
+                : "Coach, lessons, card examples, and live chat adapt to this goal."}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {LEARNING_GOALS.map((g) => {
+              const active = learningGoal === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => void handleSelectGoal(g.id)}
+                  className={
+                    active
+                      ? "bg-primary/10 ring-primary flex items-center gap-2 rounded-xl p-2.5 text-left ring-2 transition-all"
+                      : "bg-card ring-foreground/10 hover:bg-accent/60 flex items-center gap-2 rounded-xl p-2.5 text-left ring-1 transition-all"
+                  }
+                >
+                  <span aria-hidden className="text-lg leading-none">
+                    {g.icon}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold leading-tight">
+                      {isTr ? g.labelTr : g.labelEn}
+                    </span>
+                    <span className="text-muted-foreground block truncate text-[11px]">
+                      {isTr ? g.descTr : g.descEn}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="flex flex-col gap-3">

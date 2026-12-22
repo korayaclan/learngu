@@ -186,7 +186,13 @@ export async function addCard(word: string, opts: { source?: string; back?: stri
   let exampleTr: string | null = null;
   const profile = await getProfile();
   if (!back) {
-    const { system, prompt } = buildCardPrompt(word, profile.cefrLevel, getLanguage(profile.nativeLanguage), targetPack(profile.targetLanguage));
+    const { system, prompt } = buildCardPrompt(
+      word,
+      profile.cefrLevel,
+      getLanguage(profile.nativeLanguage),
+      targetPack(profile.targetLanguage),
+      profile.learningGoal,
+    );
     const draft = await callAI(prompt, CardSchema, { model: "fast", maxTokens: 800, system, task: "cards.draft" });
     front = draft.front.trim() || front;
     back = draft.back.trim();

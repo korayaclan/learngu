@@ -31,6 +31,8 @@ export type TargetPack = {
     examples: string;
     /** Fazla düzeltmeyi önleyen not */
     falsePositiveNote: string;
+    /** Türkçe konuşan öğrenenlere özel tipik L1 girişim ve nazik yeniden ifade (gentle recast) notu */
+    trL1Note?: string;
   };
   hint: { example: string };
   card: {
@@ -97,6 +99,13 @@ Writing in the native language is not a mistake to correct. Give the English ver
 {"learnerUsedNativeLanguage":true,"corrections":[],"betterVersion":"I'm not sure what to say. I've been working as a backend developer for three years.","newWords":[{"word":"backend developer","meaningTr":"backend geliştirici","example":"I've been a backend developer for three years."}],"reply":"Hey, no worries, take your time! Just try it in English, even if it is not perfect."}`,
     falsePositiveNote:
       'Past simple ("I fixed", "I deployed") is correct for finished past actions — never change it to past perfect unless another past event requires it.',
+    trL1Note: `TURKISH L1 INTERFERENCE CHECKLIST (apply gently, only when a real error occurs):
+- Articles (a/an/the/Ø): watch missing articles before singular countable nouns ("I bought book" → "I bought a book", "I am engineer" → "I am an engineer") and extra "the" with general plurals/uncountables ("The life is hard" → "Life is hard").
+- Prepositions: watch "-de/-e/-den" direct transfers ("in Monday" → "on Monday", "married with" → "married to", "apologized from" → "apologized to", "wait me" → "wait for me", "listen me" → "listen to me").
+- Auxiliaries & word order: check missing do/does/did in questions/negatives ("You like coffee?" → "Do you like coffee?", "I didn't went" → "I didn't go") and SOV word order ("I yesterday went" → "I went yesterday").
+- Tense/aspect & -miş: finished past time ("yesterday/ago/in 2022") blocks present perfect; "since/for" ongoing states need present perfect; Turkish evidential "-miş" maps to lexical markers ("apparently", "I heard that", "it turns out").
+- Existential/dummy subjects & pronouns: "var/yok" → "there is/are" (never "has"), weather/time → "it is...", watch he/she confusion ("o"), and uncountable false plurals (advice, information, news, furniture, luggage, homework).
+- False friends & politeness: catch "actually/şu anda", "sensible/sensitive", "sympathetic/sempatik", "receipt/reçete", "open the light" → "turn on the light", "drink medicine" → "take medicine", and abrupt "I want..." → "I'd like..., please".`,
   },
   hint: {
     example: `Example — partner's last message: "Could you start by telling me a little about yourself?"

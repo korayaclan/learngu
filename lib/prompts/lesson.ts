@@ -3,6 +3,7 @@ import type { Language } from "@/lib/languages";
 import { mistakeLabel } from "@/lib/mistake-types";
 import { examplesNote, nativeLanguageRule, scriptRule } from "@/lib/prompts/lang";
 import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
+import { getLearningGoalMeta } from "@/lib/learning-goal";
 
 /** Günlük ders üretici (PLAN.md "Yapay zekâ promptları" 2). */
 export const ExerciseSchema = z.object({
@@ -30,17 +31,25 @@ export const LessonSchema = z.object({
 export type LessonDraft = z.infer<typeof LessonSchema>;
 export type Exercise = z.infer<typeof ExerciseSchema>;
 
-export function buildLessonPrompt(opts: { topic: string; cefrLevel: string; recentWords: string[]; lang: Language; target: TargetPack }) {
-  const { topic, cefrLevel, recentWords, lang, target: t } = opts;
+export function buildLessonPrompt(opts: {
+  topic: string;
+  cefrLevel: string;
+  recentWords: string[];
+  lang: Language;
+  target: TargetPack;
+  learningGoal?: string | null;
+}) {
+  const { topic, cefrLevel, recentWords, lang, target: t, learningGoal } = opts;
   const L = lang.name;
   const T = t.name;
+  const goal = getLearningGoalMeta(learningGoal);
   const focus = t.lessonTopics[topic as keyof typeof t.lessonTopics] ?? mistakeLabel(topic, "en");
   // Konu adı arayüzdekiyle aynı olsun: Türkçe ve İngilizce arayüz adları sözlükte var, diğer dillerde model çevirir.
   const labelTr = lang.code === "tr" ? mistakeLabel(topic, "tr") : mistakeLabel(topic, "en");
   const words = recentWords.length ? recentWords.join(", ") : "(none yet)";
 
-  const system = `You are a ${T} teacher writing a short grammar lesson for a ${L}-speaking software developer (${T} level ${cefrLevel}, goal B2) who wants to live and work abroad.
-Rules are explained in ${L.toUpperCase()}; all example and exercise sentences are in natural ${T.toUpperCase()} about work, software teams, interviews or daily life abroad.
+  const system = `You are a ${T} teacher writing a short grammar lesson for a ${L}-speaking ${goal.learnerRole} (${T} level ${cefrLevel}, goal B2).
+Rules are explained in ${L.toUpperCase()}; all example and exercise sentences are in natural ${T.toUpperCase()} about ${goal.lessonDomain}.
 
 Return ONE JSON object:
 - "titleTr": short ${L} title.
