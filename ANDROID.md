@@ -8,7 +8,7 @@ Learngu'nun bilgisayar veya ek sunucu gerektirmeyen, tamamen telefon içinde ça
 - **Güncel Bulut Yapay Zekâ API'leri:** Üst çubuktaki **⚙️ API Ayarları** bölümünden istediğin zaman ekleyip değiştirebilirsin:
   - **Gemini (Google)** — `gemini-3.8-flash`, `gemini-3.5-flash-lite` (ücretsiz katman)
   - **OpenRouter** — `openrouter/free` (kredi kartsız ücretsiz yönlendirici)
-  - **Groq** — `llama-3.3-70b-versatile`, `meta-llama/llama-4-scout-17b-16e-instruct` (ücretsiz, çok hızlı)
+  - **Groq** — `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b` (önerilen — ücretsiz, çok hızlı)
   - **ChatGPT (OpenAI)** — `gpt-5.4-mini`, `gpt-5-mini`, `gpt-4.1-mini`
   - **Claude (Anthropic)** — `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-sonnet-4-6`
   - **DeepSeek** — `deepseek-flash`, `deepseek-v4-pro`

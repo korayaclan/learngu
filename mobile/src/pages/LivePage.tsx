@@ -10,6 +10,7 @@ import {
   Mic,
   MicOff,
   PhoneOff,
+  Volume2,
   X,
 } from "lucide-react";
 import { useLocale } from "@/components/i18n-provider";
@@ -32,6 +33,24 @@ const TOPICS: { id: TopicId; icon: string; tr: string; en: string; descTr: strin
 ];
 
 const LEVELS = ["A1", "A2", "B1", "B2"] as const;
+
+const SILENCE_STORAGE_KEY = "learngu.live.silenceMs";
+const SILENCE_OPTIONS = [
+  { value: 1500, labelTr: "1.5 sn", labelEn: "1.5s" },
+  { value: 2500, labelTr: "2.5 sn", labelEn: "2.5s" },
+  { value: 4000, labelTr: "4 sn", labelEn: "4s" },
+  { value: 0, labelTr: "Manuel", labelEn: "Manual" },
+] as const;
+
+function readSavedSilenceMs(): number {
+  try {
+    const raw = Number(localStorage.getItem(SILENCE_STORAGE_KEY));
+    if (SILENCE_OPTIONS.some((o) => o.value === raw)) return raw;
+  } catch {
+    // yoksay
+  }
+  return 1500;
+}
 
 function VoiceWaveBars({ active, className }: { active: boolean; className?: string }) {
   const heights = ["h-4", "h-7", "h-10", "h-7", "h-4"];
@@ -69,14 +88,18 @@ export function LivePage() {
   const [showCaptions, setShowCaptions] = useState(true);
   const [showTranslations, setShowTranslations] = useState(false);
   const [translating, setTranslating] = useState(false);
+  const [translatingId, setTranslatingId] = useState<number | null>(null);
+  const [silenceMs, setSilenceMsState] = useState<number>(() => readSavedSilenceMs());
   const [error, setError] = useState<string | null>(null);
 
   const activeRef = useRef(false);
   const runIdRef = useRef(0);
+  const translateGenRef = useRef(0);
   const nextIdRef = useRef(1);
   const turnsRef = useRef<LiveTurn[]>([]);
   const topicRef = useRef<TopicId>(topic);
   const levelRef = useRef<string>(level);
+  const silenceMsRef = useRef<number>(silenceMs);
   const pendingTranscriptRef = useRef("");
   const sentThisListenRef = useRef(false);
   const silenceTimerRef = useRef<number | null>(null);
@@ -86,6 +109,16 @@ export function LivePage() {
   turnsRef.current = turns;
   topicRef.current = topic;
   levelRef.current = level;
+  silenceMsRef.current = silenceMs;
+
+  const setSilenceMs = useCallback((ms: number) => {
+    setSilenceMsState(ms);
+    try {
+      localStorage.setItem(SILENCE_STORAGE_KEY, String(ms));
+    } catch {
+      // yoksay
+    }
+  }, []);
 
   const tts = useSpeechSynthesis();
 
@@ -127,6 +160,8 @@ export function LivePage() {
 
   const scheduleSilenceSend = useCallback(() => {
     clearSilenceTimer();
+    const delay = silenceMsRef.current;
+    if (delay <= 0) return;
     silenceTimerRef.current = window.setTimeout(() => {
       if (!activeRef.current || sentThisListenRef.current) return;
       const text = pendingTranscriptRef.current.trim();
@@ -134,7 +169,7 @@ export function LivePage() {
         sentThisListenRef.current = true;
         void sendTurnRef.current(text);
       }
-    }, 1500);
+    }, delay);
   }, [clearSilenceTimer]);
 
   const stt = useSpeechRecognition(
@@ -278,10 +313,13 @@ export function LivePage() {
   const endCall = useCallback(() => {
     activeRef.current = false;
     runIdRef.current += 1;
+    translateGenRef.current += 1;
     clearSilenceTimer();
     stt.stop();
     tts.stop();
     setInterimText("");
+    setTranslating(false);
+    setTranslatingId(null);
     setPhase("idle");
   }, [stt, tts, clearSilenceTimer]);
 
@@ -289,6 +327,7 @@ export function LivePage() {
     return () => {
       activeRef.current = false;
       runIdRef.current += 1;
+      translateGenRef.current += 1;
       clearSilenceTimer();
     };
   }, [clearSilenceTimer]);
@@ -309,6 +348,10 @@ export function LivePage() {
     setShowLevelPicker(false);
     activeRef.current = true;
     autoRetryRef.current = 0;
+    translateGenRef.current += 1;
+    setTranslating(false);
+    setTranslatingId(null);
+    setShowTranslations(false);
     const runId = ++runIdRef.current;
     setTurns([]);
     setInterimText("");
@@ -348,8 +391,66 @@ export function LivePage() {
     }
   }, [phase, startCall, tts, beginListening, stt, clearSilenceTimer]);
 
+  const handleSlowReplay = useCallback(
+    async (text: string) => {
+      if (!activeRef.current) return;
+      clearSilenceTimer();
+      const runId = ++runIdRef.current;
+      stt.stop();
+      tts.stop();
+      setInterimText("");
+      setPhase("speaking");
+      await tts.speak(text, undefined, 0.75);
+      if (!activeRef.current || runId !== runIdRef.current) return;
+      setPhase("ready");
+    },
+    [clearSilenceTimer, stt, tts],
+  );
+
   const untranslatedCount = turns.filter((t) => !t.translation).length;
   const hasAnyTranslation = turns.some((t) => Boolean(t.translation));
+
+  const handleTranslateOne = useCallback(
+    async (turn: LiveTurn) => {
+      if (turn.translation) {
+        setShowTranslations(true);
+        return;
+      }
+      if (translating || translatingId !== null) return;
+      const gen = translateGenRef.current;
+      setShowTranslations(true);
+      setTranslatingId(turn.id);
+      try {
+        const res = await fetch("/api/live/translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: turn.text }),
+        });
+        if (translateGenRef.current !== gen) return;
+        if (res.status === 429) {
+          setError(
+            isTr
+              ? "Hız sınırına ulaşıldı (429). Biraz sonra tekrar dene."
+              : "Rate limit reached (429). Try again shortly.",
+          );
+          return;
+        }
+        const data = (await res.json()) as { translation?: string };
+        if (translateGenRef.current !== gen) return;
+        if (res.ok && data.translation) {
+          const trText = data.translation;
+          setTurns((prev) => prev.map((t) => (t.id === turn.id ? { ...t, translation: trText } : t)));
+        }
+      } catch {
+        // Sessiz geç
+      } finally {
+        if (translateGenRef.current === gen) {
+          setTranslatingId(null);
+        }
+      }
+    },
+    [translating, translatingId, isTr],
+  );
 
   const handleTranslateAll = useCallback(async () => {
     if (turns.length === 0 || translating) return;
@@ -359,35 +460,46 @@ export function LivePage() {
       setShowTranslations((v) => !v);
       return;
     }
+    const gen = ++translateGenRef.current;
     setShowTranslations(true);
     setTranslating(true);
     try {
-      const results = await Promise.all(
-        missing.map(async (turn) => {
-          try {
-            const res = await fetch("/api/live/translate", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text: turn.text }),
-            });
-            const data = (await res.json()) as { translation?: string };
-            return res.ok && data.translation ? { id: turn.id, translation: data.translation } : null;
-          } catch {
-            return null;
+      for (const turn of missing) {
+        if (translateGenRef.current !== gen) break;
+        setTranslatingId(turn.id);
+        try {
+          const res = await fetch("/api/live/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: turn.text }),
+          });
+          if (translateGenRef.current !== gen) break;
+          if (res.status === 429) {
+            setError(
+              isTr
+                ? "Hız sınırına ulaşıldı (429). Kalan mesajları biraz sonra çevirebilirsin."
+                : "Rate limit reached (429). You can translate the remaining messages shortly.",
+            );
+            break;
           }
-        }),
-      );
-      const map = new Map<number, string>();
-      for (const r of results) {
-        if (r) map.set(r.id, r.translation);
-      }
-      if (map.size > 0) {
-        setTurns((prev) => prev.map((t) => (map.has(t.id) ? { ...t, translation: map.get(t.id) } : t)));
+          if (!res.ok) continue;
+          const data = (await res.json()) as { translation?: string };
+          if (translateGenRef.current !== gen) break;
+          if (data.translation) {
+            const trText = data.translation;
+            setTurns((prev) => prev.map((t) => (t.id === turn.id ? { ...t, translation: trText } : t)));
+          }
+        } catch {
+          if (translateGenRef.current !== gen) break;
+        }
       }
     } finally {
-      setTranslating(false);
+      if (translateGenRef.current === gen) {
+        setTranslating(false);
+        setTranslatingId(null);
+      }
     }
-  }, [turns, translating]);
+  }, [turns, translating, isTr]);
 
   const isCallActive = phase !== "idle";
   const isActuallyListening = phase === "listening" && stt.listening;
@@ -587,6 +699,32 @@ export function LivePage() {
                 );
               })}
             </div>
+            {/* Sessizlik bekleme süresi seçici */}
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-muted-foreground text-[11px] font-semibold">
+                {isTr ? "Otomatik gönder" : "Auto-send"}
+              </span>
+              <div className="bg-card/85 ring-foreground/10 inline-flex items-center gap-0.5 rounded-full p-0.5 ring-1 backdrop-blur-sm">
+                {SILENCE_OPTIONS.map((opt) => {
+                  const selected = silenceMs === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSilenceMs(opt.value)}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        selected
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {isTr ? opt.labelTr : opt.labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             {!stt.supported && (
               <p className="text-muted-foreground flex items-center justify-center gap-1.5 pt-1 text-xs">
                 <MicOff className="size-3.5" />
@@ -653,31 +791,72 @@ export function LivePage() {
           <section className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto py-3">
             {showCaptions ? (
               <div className="flex max-h-[46dvh] flex-col gap-3 overflow-y-auto px-1 pt-5 pb-1 [mask-image:linear-gradient(to_bottom,transparent_0,black_24px,black_100%)]">
-                {turns.map((t) => (
-                  <div
-                    key={t.id}
-                    className={cn(
-                      "max-w-[88%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed",
-                      t.role === "user"
-                        ? "bg-primary text-primary-foreground self-end rounded-br-md shadow-sm"
-                        : "bg-card/85 text-foreground ring-foreground/8 self-start rounded-bl-md ring-1 backdrop-blur-sm",
-                    )}
-                  >
-                    <p>{t.text}</p>
-                    {showTranslations && t.translation && (
-                      <p
+                {turns.map((t) => {
+                  const isTranslatingThis = translatingId === t.id;
+                  const isUser = t.role === "user";
+                  return (
+                    <div
+                      key={t.id}
+                      className={cn(
+                        "max-w-[88%] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed",
+                        isUser
+                          ? "bg-primary text-primary-foreground self-end rounded-br-md shadow-sm"
+                          : "bg-card/85 text-foreground ring-foreground/8 self-start rounded-bl-md ring-1 backdrop-blur-sm",
+                      )}
+                    >
+                      <p>{t.text}</p>
+                      {showTranslations && t.translation && (
+                        <p
+                          className={cn(
+                            "mt-1.5 border-t pt-1.5 text-xs",
+                            isUser
+                              ? "border-white/20 text-primary-foreground/85"
+                              : "border-current/10 text-muted-foreground",
+                          )}
+                        >
+                          {t.translation}
+                        </p>
+                      )}
+                      <div
                         className={cn(
-                          "mt-1.5 border-t pt-1.5 text-xs",
-                          t.role === "user"
-                            ? "border-white/20 text-primary-foreground/85"
-                            : "border-current/10 text-muted-foreground",
+                          "mt-1.5 flex items-center gap-2",
+                          isUser ? "justify-end" : "justify-start",
                         )}
                       >
-                        {t.translation}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                        {!isUser && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSlowReplay(t.text)}
+                            aria-label={isTr ? "Yavaş tekrarla (0.75x)" : "Replay slowly (0.75x)"}
+                            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors"
+                          >
+                            <Volume2 className="size-3" />
+                            <span>0.75x</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={translating || (translatingId !== null && !isTranslatingThis)}
+                          onClick={() => void handleTranslateOne(t)}
+                          aria-label={isTr ? "Bu mesajı çevir" : "Translate this message"}
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-40",
+                            isUser
+                              ? "text-primary-foreground/75 hover:text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {isTranslatingThis ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <Languages className="size-3" />
+                          )}
+                          <span>{isTr ? "Çevir" : "Translate"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
                 {phase === "listening" && interimText && (
                   <div className="bg-primary/18 text-foreground max-w-[88%] self-end rounded-2xl rounded-br-md px-4 py-2 text-sm italic">
                     {interimText}
