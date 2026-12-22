@@ -251,6 +251,7 @@ export function CardsClient() {
       )}
 
       <AddWord onAdded={load} />
+      <StarterDecks onImported={load} defaultOpen={!queue || queue.totalCards === 0} />
     </main>
   );
 }
@@ -710,5 +711,128 @@ function SpeakIcon({
     >
       {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
     </button>
+  );
+}
+
+type StarterDeckDTO = {
+  id: string;
+  icon: string;
+  titleTr: string;
+  titleEn: string;
+  descTr: string;
+  descEn: string;
+  total: number;
+  installed: number;
+};
+
+function StarterDecks({ onImported, defaultOpen }: { onImported: () => void; defaultOpen: boolean }) {
+  const m = useT();
+  const isTr = m.cards.ratings[1] === "Tekrar";
+  const [open, setOpen] = useState(defaultOpen);
+  const [decks, setDecks] = useState<StarterDeckDTO[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
+
+  const loadDecks = useCallback(async () => {
+    try {
+      const res = await api<{ decks: StarterDeckDTO[] }>("/api/cards/starter");
+      setDecks(res.decks ?? []);
+    } catch {
+      // Upstream Next.js sunucusunda bu uç nokta olmayabilir; sessizce gizle
+      setDecks([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) void loadDecks();
+  }, [open, loadDecks]);
+
+  async function importDeck(deck: StarterDeckDTO) {
+    if (busyId) return;
+    setBusyId(deck.id);
+    setNotice(null);
+    try {
+      const res = await api<{ added: number; total: number }>("/api/cards/starter", {
+        method: "POST",
+        body: JSON.stringify({ deckId: deck.id }),
+      });
+      setNotice(
+        isTr
+          ? `${deck.icon} ${deck.titleTr}: ${res.added} yeni kart eklendi.`
+          : `${deck.icon} ${deck.titleEn}: ${res.added} new cards added.`,
+      );
+      await loadDecks();
+      onImported();
+    } catch {
+      setNotice(isTr ? "Deste yüklenemedi." : "Could not load deck.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border p-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center justify-between gap-2 text-left text-sm font-medium"
+      >
+        <span>
+          📦 {isTr ? "Çevrimdışı Başlangıç Desteleri" : "Offline Starter Decks"}
+        </span>
+        <span className="text-muted-foreground text-xs">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <>
+          <p className="text-muted-foreground text-xs">
+            {isTr
+              ? "API anahtarı gerekmeden tek dokunuşla ekle · Türkçe konuşanlara özel 120 kart."
+              : "Add in one tap with no API key required · 120 Turkish→English cards."}
+          </p>
+          {decks.length > 0 && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {decks.map((d) => {
+                const done = d.installed >= d.total;
+                const loading = busyId === d.id;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    disabled={done || Boolean(busyId)}
+                    onClick={() => void importDeck(d)}
+                    className={cn(
+                      "flex items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-colors disabled:opacity-65",
+                      done ? "bg-muted/50" : "hover:bg-accent/60",
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span aria-hidden className="text-lg leading-none">
+                        {d.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold leading-tight">
+                          {isTr ? d.titleTr : d.titleEn}
+                        </p>
+                        <p className="text-muted-foreground truncate text-[11px]">
+                          {isTr ? d.descTr : d.descEn}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-muted-foreground shrink-0 text-[11px] font-semibold tabular-nums">
+                      {loading ? "…" : done ? "✓" : `${d.installed}/${d.total}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {notice && <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">{notice}</p>}
+        </>
+      )}
+    </section>
   );
 }

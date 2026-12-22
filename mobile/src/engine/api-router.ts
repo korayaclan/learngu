@@ -8,8 +8,10 @@ import {
   isBgTaskCancelled,
   startBgTask,
 } from "./bg-tasks";
+import { createEmptyCard } from "ts-fsrs";
 import { db } from "./db";
 import { getLearningGoalMeta, normalizeLearningGoal } from "@/lib/learning-goal";
+import { STARTER_DECKS } from "../data/starter-decks";
 import {
   getActiveProfile,
   getProfile,
@@ -212,7 +214,14 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
       const clean = typeof body.word === "string" ? body.word.trim() : "";
       if (!clean) return userError("emptyWord");
       if (clean.length > 160) return userError("wordTooLong");
-      // API olmadan elle "kelime = anlam" biçiminde kart eklenebilsin
+      // Açık anlam (ör. Hata Defteri) veya "kelime = anlam" biçimi verildiyse API olmadan ekle
+      const explicitBack = typeof body.back === "string" ? body.back.trim() : "";
+      if (explicitBack) {
+        const example = typeof body.example === "string" ? body.example.trim() : "";
+        const source = typeof body.source === "string" && body.source.trim() ? body.source.trim() : "manual";
+        const { card, created } = await addCard(clean, { back: explicitBack, example, source });
+        return json({ id: card.id, front: card.front, back: card.back, example: card.example, created });
+      }
       const eqIdx = clean.indexOf("=");
       if (eqIdx > 0 && eqIdx < clean.length - 1) {
         const front = clean.slice(0, eqIdx).trim();
@@ -248,6 +257,70 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
         failBgTask(taskId, err instanceof Error ? err.message : String(err));
         throw err;
       }
+    }
+    if (p === "/api/cards/starter" && method === "GET") {
+      const profileId = await getProfileId();
+      const existing = await db.card.findMany({
+        where: { profileId },
+        select: { front: true },
+      });
+      const existingSet = new Set(existing.map((c) => c.front.toLowerCase()));
+      return json({
+        decks: STARTER_DECKS.map((d) => {
+          const installedCount = d.cards.filter((c) => existingSet.has(c.front.toLowerCase())).length;
+          return {
+            id: d.id,
+            icon: d.icon,
+            titleTr: d.titleTr,
+            titleEn: d.titleEn,
+            descTr: d.descTr,
+            descEn: d.descEn,
+            total: d.cards.length,
+            installed: installedCount,
+          };
+        }),
+      });
+    }
+    if (p === "/api/cards/starter" && method === "POST") {
+      const body = await readBody(init);
+      const deckId = typeof body.deckId === "string" ? body.deckId : "";
+      const deck = STARTER_DECKS.find((d) => d.id === deckId);
+      if (!deck) return json({ error: "Deste bulunamadı." }, 404);
+      const profileId = await getProfileId();
+      const existing = await db.card.findMany({
+        where: { profileId },
+        select: { front: true },
+      });
+      const existingSet = new Set(existing.map((c) => c.front.toLowerCase()));
+      const now = new Date();
+      let added = 0;
+      for (const c of deck.cards) {
+        if (existingSet.has(c.front.toLowerCase())) continue;
+        const fresh = createEmptyCard(now);
+        await db.card.create({
+          data: {
+            profileId,
+            front: c.front,
+            back: c.back,
+            example: c.example,
+            exampleTr: c.exampleTr,
+            emoji: c.emoji,
+            source: `starter:${deck.id}`,
+            due: fresh.due,
+            stability: fresh.stability,
+            difficulty: fresh.difficulty,
+            elapsedDays: 0,
+            scheduledDays: fresh.scheduled_days,
+            learningSteps: fresh.learning_steps,
+            reps: fresh.reps,
+            lapses: fresh.lapses,
+            state: fresh.state,
+          },
+        });
+        existingSet.add(c.front.toLowerCase());
+        added++;
+      }
+      return json({ deckId: deck.id, added, total: deck.cards.length, queue: await getQueue() });
     }
     if (p === "/api/cards/list" && method === "GET") {
       return json(await listCards());
