@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowRight, BookOpen, Loader2, MessageCircle, Trash2, X } from "lucide-react";
+import { ArrowRight, BookOpen, Loader2, MessageCircle, Square, Trash2, Volume2, X } from "lucide-react";
 import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -725,7 +725,13 @@ function SpeakIcon({
       className="text-muted-foreground hover:text-foreground shrink-0"
       aria-label={active ? t.stopReading : t.readAloud}
     >
-      {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
+      {loading ? (
+        <Loader2 className="size-4 animate-spin" aria-hidden />
+      ) : active ? (
+        <Square className="size-3.5 fill-current" aria-hidden />
+      ) : (
+        <Volume2 className="size-4" aria-hidden />
+      )}
     </button>
   );
 }

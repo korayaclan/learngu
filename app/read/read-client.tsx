@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SwipeDeleteRow } from "@/components/ui/swipe-delete-row";
@@ -376,6 +376,27 @@ function TopicChooser({
   );
 }
 
+function highlightWord(text: string, query: string) {
+  const clean = query.trim();
+  if (!clean) return text;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(${escaped})`, "gi");
+  const parts = text.split(re);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <mark
+        key={i}
+        className="bg-primary/20 text-primary ring-primary/35 rounded-md px-1 py-0.5 font-bold ring-1"
+      >
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
+}
+
 function ReadingView({
   reading,
   onChange,
@@ -392,11 +413,21 @@ function ReadingView({
   const player = usePassagePlayer(reading.paragraphs, reading.voice);
   const [showSubs, setShowSubs] = useState(true);
   const [showListeningEarly, setShowListeningEarly] = useState(false);
+  const [selectedWord, setSelectedWord] = useState("");
   const listening = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "listening");
   const readingQs = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "reading");
   const done = reading.score !== null;
   const hasAnyListeningAnswer = listening.some(({ i }) => Boolean(reading.answers[i]));
   const listeningOpen = reading.revealed || player.finished || showListeningEarly || hasAnyListeningAnswer;
+
+  useEffect(() => {
+    const onSelect = (e: Event) => {
+      const val = (e as CustomEvent<string>).detail;
+      setSelectedWord(typeof val === "string" ? val : "");
+    };
+    window.addEventListener("learngu:word-selected", onSelect);
+    return () => window.removeEventListener("learngu:word-selected", onSelect);
+  }, []);
 
   const activeIdx = player.position;
   const prevSentence = activeIdx > 0 ? player.chunks[activeIdx - 1]?.text : null;
@@ -432,8 +463,8 @@ function ReadingView({
           </div>
           <Player player={player} />
 
-          {/* Canlı cümle bazlı altyazı şeridi */}
-          <div className="bg-card/85 ring-foreground/[0.07] flex flex-col gap-2 rounded-2xl p-3.5 ring-1">
+          {/* Canlı cümle bazlı altyazı şeridi (üst/alt buzlu geçişli) */}
+          <div className="bg-card/85 ring-foreground/[0.07] relative flex flex-col gap-2 overflow-hidden rounded-2xl p-3.5 ring-1 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
                 {isTr ? "Altyazı" : "Subtitles"}
@@ -453,21 +484,36 @@ function ReadingView({
               </button>
             </div>
             {showSubs ? (
-              <div className="flex min-h-20 flex-col justify-center gap-1.5 text-center">
+              <div className="relative flex min-h-24 flex-col justify-center gap-2 overflow-hidden py-1 text-center">
+                <div
+                  aria-hidden
+                  className="from-card/95 via-card/50 pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b to-transparent backdrop-blur-[1px]"
+                />
                 {prevSentence && (
-                  <p className="text-muted-foreground/55 line-clamp-1 text-xs transition-opacity">{prevSentence}</p>
+                  <p className="text-muted-foreground/50 line-clamp-1 text-xs blur-[0.4px] transition-all">
+                    {prevSentence}
+                  </p>
                 )}
                 {currSentence && (
-                  <p data-speak className="text-foreground text-[16px] font-semibold leading-snug">
-                    {currSentence}
+                  <p
+                    data-speak
+                    className="bg-primary/[0.07] text-foreground relative z-20 mx-auto max-w-full rounded-xl px-3 py-1.5 text-[17px] font-bold leading-snug"
+                  >
+                    {highlightWord(currSentence, selectedWord)}
                   </p>
                 )}
                 {nextSentence && (
-                  <p className="text-muted-foreground/60 line-clamp-1 text-xs transition-opacity">{nextSentence}</p>
+                  <p className="text-muted-foreground/50 line-clamp-1 text-xs blur-[0.4px] transition-all">
+                    {nextSentence}
+                  </p>
                 )}
+                <div
+                  aria-hidden
+                  className="from-card/95 via-card/50 pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t to-transparent backdrop-blur-[1px]"
+                />
               </div>
             ) : (
-              <p className="text-muted-foreground py-3 text-center text-xs">
+              <p className="text-muted-foreground py-4 text-center text-xs">
                 {isTr ? "Sadece dinleme modu · Altyazı gizli" : "Audio-only mode · Subtitles hidden"}
               </p>
             )}
@@ -516,11 +562,11 @@ function ReadingView({
                       <button
                         type="button"
                         onClick={() => player.playParagraph(i)}
-                        className="text-muted-foreground hover:text-primary mt-0.5 shrink-0 text-sm"
+                        className="text-muted-foreground hover:text-primary mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary/10"
                         aria-label={t.listenParagraph(i + 1)}
                         title={t.listenFromHere}
                       >
-                        🔊
+                        <Volume2 className="size-4" aria-hidden />
                       </button>
                       <p data-speak data-speak-voice={reading.voice} className="text-[17px] leading-relaxed">
                         {paraChunks.length > 0
@@ -533,10 +579,10 @@ function ReadingView({
                                   player.position === c.idx && "bg-primary/14 ring-primary/25 font-medium ring-2",
                                 )}
                               >
-                                {c.text}{" "}
+                                {highlightWord(c.text, selectedWord)}{" "}
                               </span>
                             ))
-                          : p}
+                          : highlightWord(p, selectedWord)}
                       </p>
                     </div>
                   );
@@ -592,14 +638,22 @@ function Player({ player }: { player: ReturnType<typeof usePassagePlayer> }) {
     <div className="bg-card ring-foreground/[0.07] flex flex-wrap items-center gap-3 rounded-2xl p-3 ring-1">
       <Button
         size="lg"
-        className="min-w-36"
+        className="min-w-36 gap-2"
         onClick={() => (playing ? player.pause() : player.play())}
         aria-label={playing ? t.pause : t.play}
       >
-        {loading ? t.loadingAudio : playing ? t.pauseBtn : progress.current > 0 ? t.resumeBtn : t.playBtn}
+        {loading ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+        ) : playing ? (
+          <Pause className="size-4 fill-current" aria-hidden />
+        ) : (
+          <Play className="size-4 fill-current" aria-hidden />
+        )}
+        <span>{loading ? t.loadingAudio.replace(/^⏳\s*/, "") : playing ? t.pauseBtn : progress.current > 0 ? t.resumeBtn : t.playBtn}</span>
       </Button>
-      <Button variant="outline" size="lg" onClick={player.restart} aria-label={t.restartLabel}>
-        {t.restart}
+      <Button variant="outline" size="lg" className="gap-1.5" onClick={player.restart} aria-label={t.restartLabel}>
+        <RotateCcw className="size-4" aria-hidden />
+        <span>{t.restart}</span>
       </Button>
       <span className="text-muted-foreground text-xs">
         {progress.current > 0 ? t.paragraphOf(progress.current, progress.total) : t.paragraphs(progress.total)}

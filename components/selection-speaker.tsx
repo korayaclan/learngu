@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Square, Volume2, X } from "lucide-react";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,9 @@ export function SelectionSpeaker() {
   const nativeName = getLanguage(native).name;
   const tts = useSpeechSynthesis("af_heart");
   const [sel, setSel] = useState<Selected | null>(null);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("learngu:word-selected", { detail: sel?.text ?? "" }));
+  }, [sel?.text]);
   const [panel, setPanel] = useState<Panel | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   // Düğmeye basılırken (özellikle dokunmatikte) seçim kaybolabilir; o an araç çubuğunu gizleme.
@@ -351,7 +355,13 @@ export function SelectionSpeaker() {
             aria-label={active ? t.stopReading : t.speakSelection}
             title={active ? t.stop : t.speakSelected}
           >
-            <span>{active && !loading ? "⏹" : "🔊"}</span>
+            <span>
+              {active && !loading ? (
+                <Square className="size-3.5 fill-current" aria-hidden />
+              ) : (
+                <Volume2 className="size-4" aria-hidden />
+              )}
+            </span>
           </button>
           <button
             type="button"
@@ -377,7 +387,7 @@ export function SelectionSpeaker() {
             className="text-muted-foreground hover:text-foreground inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs"
             aria-label={t.closeTranslation}
           >
-            ✕
+            <X className="size-4" aria-hidden />
           </button>
         </div>
       </div>
@@ -408,7 +418,11 @@ export function SelectionSpeaker() {
           aria-label={active ? t.stopReading : t.speakSelection}
           title={active ? t.stop : t.speakSelected}
         >
-          {active && !loading ? "■" : "🔊"}
+          {active && !loading ? (
+            <Square className="size-3.5 fill-current" aria-hidden />
+          ) : (
+            <Volume2 className="size-4" aria-hidden />
+          )}
         </button>
         <button
           type="button"
