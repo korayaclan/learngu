@@ -4,6 +4,7 @@
 // Plan: docs/yol-haritasi/09-yazarak-kelime.md · karşılaştırma kuralları: lib/typing.ts
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Lightbulb, Volume2 } from "lucide-react";
 import { useFillLang, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Button } from "@/components/ui/button";
@@ -206,18 +207,32 @@ export function TypingCard({
   return (
     <div className="flex w-full flex-col items-center gap-4">
       {/* İpucu: emoji + ana dildeki anlam */}
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1.5">
         {card.emoji && (
           <span className="text-6xl leading-none" aria-hidden>
             {card.emoji}
           </span>
         )}
-        <p className="text-2xl font-semibold">{card.back}</p>
+        {(() => {
+          const mWarn = card.back.match(/^(.*?)\s*\(\s*(⚠️[^)]+)\)\s*$/);
+          const cleanMeaning = mWarn ? mWarn[1].trim() : card.back;
+          const trapNote = mWarn ? mWarn[2].trim() : null;
+          return (
+            <>
+              <p className="text-2xl font-semibold leading-snug">{cleanMeaning}</p>
+              {trapNote && (
+                <p className="rounded-full bg-amber-500/12 px-3 py-1 text-xs font-medium text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-200">
+                  {trapNote}
+                </p>
+              )}
+            </>
+          );
+        })()}
         {phase === "word" && <p className="text-muted-foreground text-sm">{L(t.typeWord)}</p>}
       </div>
 
       {/* Kelime kutuları; görünmez giriş alanı üstlerinde (dokununca klavye açılır) */}
-      <div className="relative">
+      <div className="relative w-full">
         <LetterBoxes
           letters={letters}
           shown={wordShown}
@@ -254,11 +269,13 @@ export function TypingCard({
         <>
           <p className="text-muted-foreground text-xs">{t.letters(letters.filter((c) => c !== " ").length)}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={listenWord}>
-              🔊 {t.listen}
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={listenWord}>
+              <Volume2 className="size-3.5" aria-hidden />
+              <span>{t.listen}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={hint}>
-              💡 {t.hintLetter}
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={hint}>
+              <Lightbulb className="size-3.5" aria-hidden />
+              <span>{t.hintLetter}</span>
             </Button>
             <Button variant="ghost" size="sm" onClick={dontKnow}>
               {t.dontKnow}
@@ -282,8 +299,9 @@ export function TypingCard({
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => speak(word)}>
-              🔊 {m.readAloud}
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => speak(word)}>
+              <Volume2 className="size-3.5" aria-hidden />
+              <span>{m.readAloud}</span>
             </Button>
             {firstAttempt && !isSpellingSlip(word, firstAttempt) && (
               <Button variant="ghost" size="sm" onClick={acceptSynonym}>
@@ -370,33 +388,45 @@ function LetterBoxes({
     else groups[groups.length - 1].push(i);
   });
   return (
-    <div className="flex flex-wrap justify-center gap-x-5 gap-y-2" aria-hidden>
-      {groups.map((g, gi) => (
-        <div key={gi} className="flex gap-1">
-          {g.map((i) => {
-            const ch = typedChars[i];
-            const state = states[i];
-            return (
-              <span
-                key={i}
-                className={cn(
-                  "flex h-12 w-9 items-center justify-center rounded-md border-b-4 font-mono text-2xl transition-colors sm:w-10",
-                  "bg-muted/50 border-muted-foreground/30",
-                  i === caret && "border-primary",
-                  !blind &&
-                    state === "correct" &&
-                    "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
-                  !blind &&
-                    state === "wrong" &&
-                    "border-red-500 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
-                )}
-              >
-                {ch ?? (ghost ? <span className="text-muted-foreground/40">{ghost[i]}</span> : "")}
-              </span>
-            );
-          })}
-        </div>
-      ))}
+    <div className="flex w-full flex-wrap justify-center gap-x-4 gap-y-2" aria-hidden>
+      {groups.map((g, gi) => {
+        const isLong = g.length >= 9;
+        return (
+          <div
+            key={gi}
+            className={cn(
+              "flex max-w-full justify-center",
+              isLong ? "w-full gap-[3px] sm:w-auto sm:gap-1" : "gap-1",
+            )}
+          >
+            {g.map((i) => {
+              const ch = typedChars[i];
+              const state = states[i];
+              return (
+                <span
+                  key={i}
+                  className={cn(
+                    "flex items-center justify-center rounded-md border-b-4 font-mono transition-colors",
+                    isLong
+                      ? "h-10 min-w-0 max-w-9 flex-1 text-lg sm:h-12 sm:w-10 sm:flex-none sm:text-2xl"
+                      : "h-12 w-9 text-2xl sm:w-10",
+                    "bg-muted/50 border-muted-foreground/30",
+                    i === caret && "border-primary",
+                    !blind &&
+                      state === "correct" &&
+                      "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
+                    !blind &&
+                      state === "wrong" &&
+                      "border-red-500 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+                  )}
+                >
+                  {ch ?? (ghost ? <span className="text-muted-foreground/40">{ghost[i]}</span> : "")}
+                </span>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -465,8 +495,9 @@ function Sentence({
       </div>
       {translation && <p className="text-muted-foreground text-sm">{translation}</p>}
       <div className="flex flex-wrap justify-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => tts.speak(example)}>
-          🔊 {t.listenAgain}
+        <Button variant="outline" size="sm" className="gap-1.5" onClick={() => tts.speak(example)}>
+          <Volume2 className="size-3.5" aria-hidden />
+          <span>{t.listenAgain}</span>
         </Button>
         <Button variant="outline" size="sm" onClick={() => tts.speak(example, undefined, SLOW)}>
           🐢 {t.slow}

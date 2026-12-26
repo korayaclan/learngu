@@ -223,16 +223,18 @@ export function CardsClient() {
       {!queue ? (
         <p className="text-muted-foreground">{m.common.loading}</p>
       ) : card && mode === "typing" ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
+        <Card className="relative">
+          <button
+            type="button"
+            onClick={remove}
+            aria-label={t.delete}
+            title={t.delete}
+            className="text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-full transition-colors"
+          >
+            <Trash2 className="size-4" />
+          </button>
+          <CardContent className="flex flex-col items-center gap-4 px-4 py-8 text-center sm:px-6">
             <TypingCard key={card.id} card={card} tts={tts} busy={busy} onRate={rate} />
-            <button
-              type="button"
-              onClick={remove}
-              className="text-muted-foreground hover:text-destructive text-xs underline"
-            >
-              {t.delete}
-            </button>
           </CardContent>
         </Card>
       ) : card ? (
