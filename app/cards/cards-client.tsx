@@ -347,6 +347,11 @@ function FlipCard({
     const dy = e.clientY - g.startY;
 
     if (!g.locked) {
+      if (window.getSelection()?.toString().trim()) {
+        g.locked = "vertical";
+        g.moved = true;
+        return;
+      }
       if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
         g.locked = "horizontal";
         g.moved = true;
@@ -405,7 +410,8 @@ function FlipCard({
     }
 
     setDragX(0);
-    if (!cancelled && !g.moved && !isInteractiveTarget(e.target)) {
+    const hasSelection = Boolean(window.getSelection()?.toString().trim());
+    if (!cancelled && !g.moved && !hasSelection && !isInteractiveTarget(e.target)) {
       onToggleFlip();
     }
   }
@@ -470,7 +476,7 @@ function FlipCard({
             <CardContent className="flex min-h-64 flex-col items-center justify-center gap-4 py-8 text-center">
               <CardSymbol front={card.front} emoji={card.emoji} />
               <div className="flex items-center gap-3">
-                <span data-speak className="text-3xl font-semibold">
+                <span data-speak className="cursor-text text-3xl font-semibold select-text">
                   {card.front}
                 </span>
                 <SpeakIcon text={card.front} tts={tts} t={t} />
@@ -508,7 +514,7 @@ function FlipCard({
               return (
                 <CardContent className="flex min-h-64 flex-col items-center justify-center gap-3.5 py-7 text-center">
                   <div className="flex items-center gap-2">
-                    <span data-speak className="text-muted-foreground text-base font-semibold">
+                    <span data-speak className="text-muted-foreground cursor-text text-base font-semibold select-text">
                       {card.front}
                     </span>
                     <SpeakIcon text={card.front} tts={tts} t={t} />
@@ -517,7 +523,7 @@ function FlipCard({
                   {card.example && (
                     <div className="bg-muted/50 flex w-full flex-col gap-1 rounded-xl px-3 py-2.5">
                       <p className="text-foreground/90 flex items-start justify-center gap-2 text-sm italic">
-                        <span data-speak>{card.example}</span>
+                        <span data-speak className="cursor-text select-text">{card.example}</span>
                         <SpeakIcon text={card.example} tts={tts} t={t} />
                       </p>
                       {card.exampleTr && <p className="text-muted-foreground text-xs">{card.exampleTr}</p>}
