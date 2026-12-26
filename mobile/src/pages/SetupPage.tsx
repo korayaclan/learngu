@@ -75,6 +75,7 @@ export function SetupPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const tsvFileRef = useRef<HTMLInputElement>(null);
 
   // In-App Update durumu
   const [installed, setInstalled] = useState<InstalledVersion | null>(null);
@@ -330,6 +331,58 @@ export function SetupPage() {
       await importDatabaseSnapshot(text);
       setNotice(isTr ? "Yedek geri yüklendi." : "Backup restored.");
       router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function handleExportTsv() {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api<{ tsv: string; count: number }>("/api/cards/tsv");
+      if (!res.count) {
+        setNotice(isTr ? "Dışa aktarılacak kart yok." : "No cards to export.");
+        return;
+      }
+      const fileName = `learngu-kartlar-${new Date().toISOString().slice(0, 10)}.tsv`;
+      const shared = await shareBackupFile(
+        fileName,
+        res.tsv,
+        isTr ? "Kartları TSV Olarak Dışa Aktar" : "Export Cards as TSV",
+      );
+      if (shared) {
+        setNotice(isTr ? `${res.count} kart TSV olarak paylaşıma hazır.` : `${res.count} cards ready to share as TSV.`);
+        return;
+      }
+      const blob = new Blob([res.tsv], { type: "text/tab-separated-values;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice(isTr ? `${res.count} kart TSV olarak indirildi.` : `${res.count} cards downloaded as TSV.`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function handleImportTsv(file: File) {
+    setError(null);
+    setNotice(null);
+    try {
+      const text = await file.text();
+      const res = await api<{ added: number; skipped: number }>("/api/cards/tsv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tsv: text }),
+      });
+      setNotice(
+        isTr
+          ? `TSV içe aktarıldı: ${res.added} yeni kart eklendi (${res.skipped} zaten mevcut).`
+          : `TSV imported: ${res.added} added (${res.skipped} skipped).`,
+      );
     } catch (err) {
       setError((err as Error).message);
     }
@@ -791,6 +844,32 @@ export function SetupPage() {
                 e.target.value = "";
               }}
             />
+          </div>
+          <div className="border-t pt-3">
+            <p className="text-muted-foreground mb-2 text-xs">
+              {isTr
+                ? "Anki / tablo uyumlu kelime listesi (UTF-8 TSV: kelime [TAB] anlam)."
+                : "Anki / spreadsheet compatible vocabulary list (UTF-8 TSV: front [TAB] back)."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleExportTsv()}>
+                {isTr ? "TSV dışa aktar" : "Export TSV"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => tsvFileRef.current?.click()}>
+                {isTr ? "TSV içe aktar" : "Import TSV"}
+              </Button>
+              <input
+                ref={tsvFileRef}
+                type="file"
+                accept=".tsv,.txt,text/tab-separated-values,text/plain"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleImportTsv(file);
+                  e.target.value = "";
+                }}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>

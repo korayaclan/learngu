@@ -103,6 +103,10 @@ export function LivePage() {
   const [summaryMistakes, setSummaryMistakes] = useState<LiveMistake[]>([]);
   const [summarySaved, setSummarySaved] = useState(false);
   const [addedMistakeIdx, setAddedMistakeIdx] = useState<Record<number, boolean>>({});
+  const [sayOpen, setSayOpen] = useState(false);
+  const [sayInput, setSayInput] = useState("");
+  const [sayBusy, setSayBusy] = useState(false);
+  const [sayResult, setSayResult] = useState<{ phrase: string; noteTr: string } | null>(null);
 
   const activeRef = useRef(false);
   const runIdRef = useRef(0);
@@ -994,6 +998,33 @@ export function LivePage() {
             )}
           </section>
 
+          {/* M3: Düşünme süresi çipleri & Nasıl Derim? */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+            <button
+              type="button"
+              onClick={() => {
+                setSayResult(null);
+                setSayInput("");
+                setSayOpen(true);
+              }}
+              className="bg-primary/12 text-primary ring-primary/25 hover:bg-primary/20 shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold ring-1 transition-colors"
+            >
+              {isTr ? "Nasıl derim?" : "How to say?"}
+            </button>
+            {["Well, actually…", "Let me think…", "I mean…", "Could you repeat?"].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  if (activeRef.current) void handleSlowReplay(chip);
+                }}
+                className="bg-card/80 text-muted-foreground ring-foreground/10 hover:text-foreground shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium ring-1 backdrop-blur-sm transition-colors"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
           {/* Simetrik, çerçevesiz dairesel çağrı kontrolleri */}
           <footer className="flex items-center justify-center gap-6 pt-3 pb-1">
             <div className="flex flex-col items-center gap-1.5">
@@ -1143,6 +1174,83 @@ export function LivePage() {
                   {isTr ? "Tamam" : "Done"}
                 </button>
               </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* M3: Nasıl Derim? */}
+      {sayOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-card ring-foreground/10 flex w-full max-w-md flex-col gap-3 rounded-3xl p-5 shadow-2xl ring-1">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold">
+                {isTr ? "Nasıl derim?" : "How do I say this?"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSayOpen(false)}
+                aria-label={isTr ? "Kapat" : "Close"}
+                className="text-muted-foreground hover:text-foreground inline-flex size-8 items-center justify-center rounded-full"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = sayInput.trim();
+                if (!q || sayBusy) return;
+                setSayBusy(true);
+                setSayResult(null);
+                void fetch("/api/live/say", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ textTr: q }),
+                })
+                  .then(async (res) => {
+                    if (!res.ok) return;
+                    const data = (await res.json()) as { phrase?: string; noteTr?: string };
+                    if (data.phrase) {
+                      setSayResult({ phrase: data.phrase, noteTr: data.noteTr ?? "" });
+                    }
+                  })
+                  .catch(() => {})
+                  .finally(() => setSayBusy(false));
+              }}
+            >
+              <input
+                type="text"
+                value={sayInput}
+                onChange={(e) => setSayInput(e.target.value)}
+                placeholder={isTr ? "Türkçe ne demek istiyorsun?" : "What do you want to say?"}
+                className="bg-muted/60 ring-foreground/10 min-w-0 flex-1 rounded-full px-4 py-2 text-sm outline-none ring-1 focus:ring-2 focus:ring-primary"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={sayBusy || !sayInput.trim()}
+                className={cn(buttonVariants({ size: "sm" }), "shrink-0 rounded-full px-4")}
+              >
+                {sayBusy ? <Loader2 className="size-4 animate-spin" /> : isTr ? "Çevir" : "Ask"}
+              </button>
+            </form>
+            {sayResult && (
+              <div className="bg-primary/8 ring-primary/20 flex flex-col gap-2 rounded-2xl p-3.5 ring-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-base font-bold leading-snug">{sayResult.phrase}</p>
+                  <button
+                    type="button"
+                    onClick={() => void tts.speak(sayResult.phrase, undefined, 0.85)}
+                    aria-label={isTr ? "Dinle" : "Listen"}
+                    className="bg-card ring-foreground/10 hover:bg-accent inline-flex size-8 shrink-0 items-center justify-center rounded-full ring-1"
+                  >
+                    <Volume2 className="size-4" />
+                  </button>
+                </div>
+                {sayResult.noteTr && <p className="text-muted-foreground text-xs">{sayResult.noteTr}</p>}
+              </div>
             )}
           </div>
         </div>

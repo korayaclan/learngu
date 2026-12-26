@@ -42,6 +42,8 @@ export interface Mistake {
   flaggedWrong: boolean;
   conversationId: number | null;
   aiCallId: number | null;
+  reviewStep?: number;
+  reviewDueAt?: Date | null;
   createdAt: Date;
 }
 

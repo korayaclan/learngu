@@ -4,8 +4,8 @@ import { Capacitor, CapacitorHttp, registerPlugin, type PluginListenerHandle } f
 export const UPDATE_REPO = "korayaclan/learngu";
 
 /** Build zamanı yedek değerleri (native tarafta PackageManager'dan okunur). */
-export const FALLBACK_VERSION_NAME = "0.4.22";
-export const FALLBACK_VERSION_CODE = 42;
+export const FALLBACK_VERSION_NAME = "0.5.0";
+export const FALLBACK_VERSION_CODE = 43;
 
 export type SecureSecrets = {
   anthropicKey?: string;

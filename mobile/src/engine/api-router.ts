@@ -12,6 +12,7 @@ import { createEmptyCard } from "ts-fsrs";
 import { db } from "./db";
 import { getLearningGoalMeta, normalizeLearningGoal } from "@/lib/learning-goal";
 import { STARTER_DECKS } from "../data/starter-decks";
+import { cardsToTsv, isMistakeDue, nextMistakeReview, parseTsvCards } from "./study-helpers";
 import {
   getActiveProfile,
   getProfile,
@@ -766,6 +767,7 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
     if (p === "/api/mistakes" && method === "GET") {
       const profile = await getActiveProfile();
       if (!profile) return json({ items: [] });
+      const now = new Date();
       const rows = await db.mistake.findMany({
         where: { profileId: profile.id },
         orderBy: { createdAt: "desc" },
@@ -779,9 +781,141 @@ export async function handleLocalApi(urlInput: string, init?: RequestInit): Prom
           type: r.type,
           explanationTr: r.explanationTr,
           source: r.source,
+          reviewStep: r.reviewStep ?? 0,
+          reviewDueAt: r.reviewDueAt ? r.reviewDueAt.toISOString() : null,
+          isDue: isMistakeDue(r, now),
           createdAt: r.createdAt.toISOString(),
         })),
       });
+    }
+
+    const mistakeReviewMatch = p.match(/^\/api\/mistakes\/(\d+)\/review$/);
+    if (mistakeReviewMatch && method === "POST") {
+      const id = Number(mistakeReviewMatch[1]);
+      const body = await readBody(init);
+      const remembered = Boolean(body.remembered);
+      const profile = await getActiveProfile();
+      if (!profile) return json({ error: "Aktif profil bulunamadı." }, 404);
+      const existing = await db.mistake.findUnique({ where: { id } });
+      if (!existing || existing.profileId !== profile.id) {
+        return json({ error: "Hata kaydı bulunamadı." }, 404);
+      }
+      const next = nextMistakeReview(existing.reviewStep ?? 0, remembered);
+      await db.mistake.update({
+        where: { id },
+        data: { reviewStep: next.nextStep, reviewDueAt: next.dueDate },
+      });
+      return json({
+        id,
+        reviewStep: next.nextStep,
+        reviewDueAt: next.dueDate.toISOString(),
+        mastered: next.mastered,
+      });
+    }
+
+    if (p === "/api/cards/tsv" && method === "GET") {
+      const profile = await getActiveProfile();
+      if (!profile) return json({ tsv: "", count: 0 });
+      const cards = await db.card.findMany({
+        where: { profileId: profile.id },
+        orderBy: { createdAt: "asc" },
+      });
+      return json({ tsv: cardsToTsv(cards), count: cards.length });
+    }
+
+    if (p === "/api/cards/tsv" && method === "POST") {
+      const body = await readBody(init);
+      const raw = typeof body.tsv === "string" ? body.tsv : "";
+      const rows = parseTsvCards(raw);
+      if (rows.length === 0) {
+        return json({ error: "Geçerli TSV satırı bulunamadı (en az: kelime [TAB] anlam)." }, 400);
+      }
+      const profileId = await getProfileId();
+      const existing = await db.card.findMany({
+        where: { profileId },
+        select: { front: true },
+      });
+      const existingSet = new Set(existing.map((c) => c.front.toLowerCase()));
+      const now = new Date();
+      let added = 0;
+      let skipped = 0;
+      for (const r of rows) {
+        const key = r.front.toLowerCase();
+        if (existingSet.has(key)) {
+          skipped++;
+          continue;
+        }
+        const fresh = createEmptyCard(now);
+        await db.card.create({
+          data: {
+            profileId,
+            front: r.front,
+            back: r.back,
+            example: r.example,
+            exampleTr: r.exampleTr || null,
+            emoji: "",
+            source: "tsv",
+            due: fresh.due,
+            stability: fresh.stability,
+            difficulty: fresh.difficulty,
+            elapsedDays: 0,
+            scheduledDays: fresh.scheduled_days,
+            learningSteps: fresh.learning_steps,
+            reps: fresh.reps,
+            lapses: fresh.lapses,
+            state: fresh.state,
+          },
+        });
+        existingSet.add(key);
+        added++;
+      }
+      return json({ added, skipped, total: rows.length });
+    }
+
+    if (p === "/api/progress/heatmap" && method === "GET") {
+      const profile = await getActiveProfile();
+      if (!profile) return json({ days: [] });
+      const sessions = await db.studySession.findMany({
+        where: { profileId: profile.id },
+      });
+      const totals = new Map<string, number>();
+      for (const s of sessions) {
+        totals.set(s.date, (totals.get(s.date) ?? 0) + (s.minutes ?? 0));
+      }
+      const days: { date: string; minutes: number }[] = [];
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      for (let i = 83; i >= 0; i--) {
+        const d = new Date(today.getTime() - i * 86_400_000);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        days.push({ date: key, minutes: totals.get(key) ?? 0 });
+      }
+      return json({ days });
+    }
+
+    if (p === "/api/live/say" && method === "POST") {
+      if (needsSetup()) {
+        return json({ error: "API anahtarı gerekli." }, 400);
+      }
+      const body = await readBody(init);
+      const textTr = String(body.textTr ?? "").trim();
+      if (!textTr) return json({ error: "Türkçe ifade yaz." }, 400);
+      const profile = await getActiveProfile();
+      const targetLang = getTargetLanguage(profile?.targetLanguage)?.name ?? "English";
+      const nativeLang = getLanguage(profile?.nativeLanguage ?? "tr")?.name ?? "Turkish";
+      const SaySchema = z.object({ phrase: z.string(), noteTr: z.string() });
+      const { data } = await callAITracked(
+        `How do I naturally say this in spoken ${targetLang}?\n"${textTr}"`,
+        SaySchema,
+        {
+          system: `Return ONLY JSON: {"phrase": "natural short spoken ${targetLang} phrase", "noteTr": "1 short usage tip in ${nativeLang}"}.`,
+          model: "fast",
+          effort: "low",
+          maxTokens: 160,
+          task: "selection.translate",
+        },
+      );
+      return json({ phrase: data.phrase.trim(), noteTr: data.noteTr.trim() });
     }
 
     if (p === "/api/live/translate" && method === "POST") {

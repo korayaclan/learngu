@@ -21,8 +21,12 @@ type MistakeRow = {
   type: string;
   explanationTr: string;
   source: string;
+  reviewStep?: number;
+  reviewDueAt?: string | null;
+  isDue?: boolean;
   createdAt: string;
 };
+type HeatmapDay = { date: string; minutes: number };
 
 export function ProgressPage() {
   const { refreshKey } = useMobileRouter();
@@ -30,6 +34,7 @@ export function ProgressPage() {
   const m = useT();
   const [p, setP] = useState<ProgressData | null>(null);
   const [mistakes, setMistakes] = useState<MistakeRow[]>([]);
+  const [heatmap, setHeatmap] = useState<HeatmapDay[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +46,11 @@ export function ProgressPage() {
     api<{ items: MistakeRow[] }>("/api/mistakes")
       .then((res) => {
         if (!cancelled) setMistakes(res.items ?? []);
+      })
+      .catch(() => {});
+    api<{ days: HeatmapDay[] }>("/api/progress/heatmap")
+      .then((res) => {
+        if (!cancelled) setHeatmap(res.days ?? []);
       })
       .catch(() => {});
     return () => {
@@ -87,6 +97,16 @@ export function ProgressPage() {
       </div>
 
       <WeekChart week={p.week} m={m} />
+      <StudyHeatmap days={heatmap} locale={locale} />
+      <MistakeReviewCard
+        items={mistakes}
+        locale={locale}
+        onReviewed={(id, reviewStep, reviewDueAt) =>
+          setMistakes((prev) =>
+            prev.map((row) => (row.id === id ? { ...row, reviewStep, reviewDueAt, isDue: false } : row)),
+          )
+        }
+      />
       <TopMistakes items={p.topMistakes} total={p.mistakeTotal} t={t} />
       <MistakeLog items={mistakes} locale={locale} />
       <p className="text-muted-foreground text-center text-xs">{t.footer(p.conversations, p.cards.learning, p.cards.new)}</p>
@@ -450,6 +470,149 @@ function MistakeLog({ items, locale }: { items: MistakeRow[]; locale: string }) 
               </button>
             )}
           </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StudyHeatmap({ days, locale }: { days: HeatmapDay[]; locale: string }) {
+  const isTr = locale === "tr";
+  if (days.length === 0) return null;
+  const activeCount = days.filter((d) => d.minutes > 0).length;
+  const colorFor = (min: number) => {
+    if (min <= 0) return "bg-muted";
+    if (min < 10) return "bg-primary/25";
+    if (min < 25) return "bg-primary/50";
+    if (min < 45) return "bg-primary/75";
+    return "bg-primary";
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between text-base">
+          <span>{isTr ? "Son 12 Hafta" : "Last 12 Weeks"}</span>
+          <span className="text-muted-foreground text-xs font-normal tabular-nums">
+            {isTr ? `${activeCount} aktif gün` : `${activeCount} active days`}
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto pb-1">
+          {days.map((d) => (
+            <div
+              key={d.date}
+              title={`${d.date}: ${d.minutes} dk`}
+              className={`size-3 rounded-[3px] transition-colors sm:size-3.5 ${colorFor(d.minutes)}`}
+            />
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+const REVIEW_STEPS = [1, 3, 7, 16, 35];
+
+function MistakeReviewCard({
+  items,
+  locale,
+  onReviewed,
+}: {
+  items: MistakeRow[];
+  locale: string;
+  onReviewed: (id: number, reviewStep: number, reviewDueAt: string) => void;
+}) {
+  const isTr = locale === "tr";
+  const [revealed, setRevealed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const due = useMemo(() => items.filter((m) => m.isDue), [items]);
+  const current = due[0];
+
+  if (!current) return null;
+
+  const step = Math.min(current.reviewStep ?? 0, REVIEW_STEPS.length - 1);
+  const nextDays = REVIEW_STEPS[Math.min(step + 1, REVIEW_STEPS.length - 1)];
+
+  async function answer(remembered: boolean) {
+    if (!current || busy) return;
+    setBusy(true);
+    try {
+      const res = await api<{ id: number; reviewStep: number; reviewDueAt: string }>(
+        `/api/mistakes/${current.id}/review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ remembered }),
+        },
+      );
+      setRevealed(false);
+      onReviewed(res.id, res.reviewStep, res.reviewDueAt);
+    } catch {
+      // sessiz geç
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="ring-primary/25 ring-1">
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between text-base">
+          <span>{isTr ? "Hata Tekrarı" : "Mistake Review"}</span>
+          <span className="bg-primary/10 text-primary rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
+            {isTr ? `${due.length} bekliyor · Aşama ${step + 1}/5` : `${due.length} due · Step ${step + 1}/5`}
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-muted-foreground text-xs">
+          {isTr ? "Bu ifadedeki hatayı düzelt:" : "Spot and fix the mistake in this phrase:"}
+        </p>
+        <p className="bg-muted/50 rounded-xl px-3.5 py-2.5 text-sm font-medium text-red-700 dark:text-red-300">
+          {current.original}
+        </p>
+        {!revealed ? (
+          <button
+            type="button"
+            onClick={() => setRevealed(true)}
+            className="bg-primary text-primary-foreground rounded-full px-4 py-2 text-xs font-bold transition-opacity hover:opacity-90"
+          >
+            {isTr ? "Doğrusunu Göster" : "Show Correction"}
+          </button>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            <div className="rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-sm">
+              <p className="font-bold text-emerald-800 dark:text-emerald-300">{current.corrected}</p>
+              {current.explanationTr && (
+                <p className="text-muted-foreground mt-1 text-xs leading-relaxed">{current.explanationTr}</p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void answer(false)}
+                className="rounded-full border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+              >
+                {isTr ? "Hatırlamadım (1 gün)" : "Forgot (1d)"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void answer(true)}
+                className="rounded-full border border-emerald-400 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+              >
+                {step >= REVIEW_STEPS.length - 1
+                  ? isTr
+                    ? "Pekiştirdim ✓"
+                    : "Mastered ✓"
+                  : isTr
+                    ? `Hatırladım (${nextDays} gün)`
+                    : `Got it (${nextDays}d)`}
+              </button>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>

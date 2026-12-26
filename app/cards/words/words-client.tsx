@@ -378,6 +378,11 @@ function WordRow({
               <p className="text-muted-foreground text-xs">
                 {m.cards.sources[c.source] ?? c.source}
                 {c.lapses > 0 && ` · ${t.forgotten(c.lapses)}`}
+                {c.lapses >= 6 && (
+                  <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-500/30 dark:text-amber-300">
+                    Leech · Zor Kart
+                  </span>
+                )}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={onPractice}>
