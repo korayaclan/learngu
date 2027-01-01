@@ -14,6 +14,7 @@ import { LEARNING_GOALS, normalizeLearningGoal, type LearningGoal } from "@/lib/
 import { exportDatabaseSnapshot, importDatabaseSnapshot } from "../engine/db";
 import { getActiveProfile } from "../engine/profile";
 import { ANTHROPIC_MODELS, MOBILE_AI_PRESETS, type MobileOpenAIPreset } from "../engine/settings";
+import { getEnglishAccent, setEnglishAccent, type EnglishAccent } from "../engine/study-helpers";
 import { useTheme, type ThemeMode } from "../engine/theme";
 import {
   checkForUpdate,
@@ -87,6 +88,17 @@ export function SetupPage() {
 
   const [learningGoal, setLearningGoal] = useState<LearningGoal>("general");
   const [requestRetention, setRequestRetention] = useState<number>(0.9);
+  const [englishAccent, setEnglishAccentState] = useState<EnglishAccent>(() => getEnglishAccent());
+
+  function handleSelectAccent(accent: EnglishAccent) {
+    setEnglishAccentState(accent);
+    setEnglishAccent(accent);
+    setNotice(
+      isTr
+        ? `İngilizce telaffuz aksanı: ${accent === "en-GB" ? "İngiltere (UK)" : "ABD (US)"}`
+        : `English accent set to ${accent === "en-GB" ? "British (UK)" : "American (US)"}`,
+    );
+  }
 
   useEffect(() => {
     void getInstalledVersion().then(setInstalled);
@@ -779,6 +791,40 @@ export function SetupPage() {
                 : isTr
                   ? "Önerilen: Dengeli %90. Yeni ve sonraki tekrar aralıklarına uygulanır."
                   : "Recommended: Balanced 90%. Applies to upcoming card schedules."}
+            </p>
+          </div>
+
+          <div className="border-t pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold">
+                {isTr ? "İngilizce Telaffuz Aksanı" : "English Accent"}
+              </span>
+              <div className="bg-muted inline-flex items-center gap-0.5 rounded-full p-0.5">
+                {(
+                  [
+                    ["en-US", "US (ABD)"],
+                    ["en-GB", "UK (İng.)"],
+                  ] as const
+                ).map(([code, label]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => handleSelectAccent(code)}
+                    className={
+                      englishAccent === code
+                        ? "bg-primary text-primary-foreground rounded-full px-3 py-1 text-[11px] font-bold transition-colors"
+                        : "text-muted-foreground hover:text-foreground rounded-full px-3 py-1 text-[11px] font-medium transition-colors"
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-muted-foreground mt-1 text-[11px]">
+              {isTr
+                ? "Kartlar, Okuma + Dinleme ve Çevrimdışı Pratik seslendirmelerinde kullanılır."
+                : "Applied to Cards, Listen & Read, and Offline Practice pronunciation."}
             </p>
           </div>
         </CardContent>

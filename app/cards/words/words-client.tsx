@@ -16,6 +16,7 @@ import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { api } from "@/lib/api-client";
 import type { CardListItem } from "@/lib/card-types";
 import { cn } from "@/lib/utils";
+import { fuzzyMatches } from "@/mobile/src/engine/study-helpers";
 
 type Filter = "all" | "new" | "learning" | "learned" | "hard";
 type Sort = "recent" | "due" | "lapses" | "alpha";
@@ -100,10 +101,10 @@ export function WordsClient() {
 
   const shown = useMemo(() => {
     if (!cards) return [];
-    const q = query.trim().toLocaleLowerCase(intl);
+    const q = query.trim();
     return cards
       .filter(FILTERS[filter])
-      .filter((c) => !q || c.front.toLocaleLowerCase(intl).includes(q) || c.back.toLocaleLowerCase(intl).includes(q))
+      .filter((c) => !q || fuzzyMatches(c.front, q, intl) || fuzzyMatches(c.back, q, intl))
       .sort(SORTS[sort]);
   }, [cards, filter, query, sort, intl]);
 

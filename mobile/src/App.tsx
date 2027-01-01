@@ -22,6 +22,7 @@ import { setSystemBarBackground } from "./engine/updater";
 import { AlphabetPage } from "./pages/AlphabetPage";
 import { LivePage } from "./pages/LivePage";
 import { PlacementPage } from "./pages/PlacementPage";
+import { PracticePage } from "./pages/PracticePage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { ProgressPage } from "./pages/ProgressPage";
 import { SetupPage } from "./pages/SetupPage";
@@ -229,6 +230,9 @@ function AppShell() {
       break;
     case "/live":
       screen = <LivePage key={`live-${routeKey}`} />;
+      break;
+    case "/practice":
+      screen = <PracticePage key={`practice-${routeKey}`} />;
       break;
     default:
       screen = <TodayPage key={`fallback-${routeKey}`} />;

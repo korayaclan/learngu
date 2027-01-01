@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AudioLines, ChevronRight } from "lucide-react";
+import { AudioLines, ChevronRight, Headphones } from "lucide-react";
 import { AlphabetHomeCard } from "@/app/alphabet/alphabet-home-card";
 import { BetaBadge } from "@/components/beta-badge";
 import { BlockIcon } from "@/components/block-icon";
@@ -224,6 +224,33 @@ export function TodayPage() {
                 : locale === "tr"
                   ? "AI ile karşılıklı, yazmadan sesli konuş"
                   : "Hands-free spoken conversation with AI"}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden />
+      </Link>
+
+      <Link
+        href="/practice"
+        className="bg-card ring-foreground/10 hover:bg-accent/60 flex items-center justify-between gap-3 rounded-2xl p-3.5 ring-1 transition-colors"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 flex size-10 shrink-0 items-center justify-center rounded-xl">
+            <Headphones className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="truncate text-sm font-bold">
+                {locale === "tr" ? "Çevrimdışı Pratik" : "Offline Practice"}
+              </p>
+              <span className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 rounded-full px-1.5 py-0.5 text-[10px] font-bold">
+                {locale === "tr" ? "API YOK" : "OFFLINE"}
+              </span>
+            </div>
+            <p className="text-muted-foreground truncate text-xs">
+              {locale === "tr"
+                ? "Boşluk Doldurma · Dikte · Kulak Eğitimi"
+                : "Cloze · Dictation · Ear Training"}
             </p>
           </div>
         </div>

@@ -12,6 +12,13 @@ This document tracks the licensing and provenance of offline language data bundl
   - **Sahte Çoğullar & `-miş` Köprüleri** — 25 cards
 - **Explicit Exclusions:** No proprietary lists (such as Oxford 3000/5000) or unverified subtitle corpora (such as OpenSubtitles/OPUS) are included.
 
+## `mobile/src/data/minimal-pairs.ts` & `mobile/src/data/cloze-sentences.ts`
+
+- **License:** GNU AGPL-3.0-or-later (same as the repository)
+- **Provenance:** Original content created specifically for Learngu CE v0.6.0:
+  - **Minimal Pairs (`minimal-pairs.ts`)** — 30 Turkish → English ear-training pairs (`/ɪ/–/iː/`, `/æ/–/e/`, `/w/–/v/`, `/θ/–/t,s/`, `/ʊ/–/uː/`, `/ŋ/–/n/`)
+  - **Cloze & Dictation Pool (`cloze-sentences.ts`)** — 45 A1–B2 sentences targeting Turkish EFL pain points (`in/on/at`, `a/an/the`, `make/do`, verb+preposition, `since/for`, `there is/are`, `do/does/did`)
+
 ## Planned / Future External Datasets
 
 When external open datasets are added in future releases, keep them under `data/` with explicit attribution here:

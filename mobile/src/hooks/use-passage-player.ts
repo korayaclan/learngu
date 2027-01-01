@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import { useTargetLanguage } from "@/components/i18n-provider";
+import { ACCENT_CHANGED_EVENT, getEnglishAccent, type EnglishAccent } from "../engine/study-helpers";
 import { pickDeviceVoice } from "./use-speech-synthesis";
 
 const STOP_OTHERS = "tts:stop-others";
@@ -28,6 +29,14 @@ export function usePassagePlayer(paragraphs: string[], _voice: string) {
   const target = useTargetLanguage();
   const native = Capacitor.isNativePlatform();
   const chunks = useMemo(() => chunksOf(paragraphs), [paragraphs]);
+  const [accent, setAccentState] = useState<EnglishAccent>(() => getEnglishAccent());
+  const effectiveLang = target.bcp47.toLowerCase().startsWith("en") ? accent : target.bcp47;
+
+  useEffect(() => {
+    const onAccent = () => setAccentState(getEnglishAccent());
+    window.addEventListener(ACCENT_CHANGED_EVENT, onAccent);
+    return () => window.removeEventListener(ACCENT_CHANGED_EVENT, onAccent);
+  }, []);
 
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -60,7 +69,7 @@ export function usePassagePlayer(paragraphs: string[], _voice: string) {
       if (native) {
         await TextToSpeech.speak({
           text,
-          lang: target.bcp47,
+          lang: effectiveLang,
           rate: speed,
           pitch: 1.0,
           volume: 1.0,
@@ -71,8 +80,8 @@ export function usePassagePlayer(paragraphs: string[], _voice: string) {
         const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
         if (!synth) return reject(new Error("TTS desteklenmiyor"));
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = target.bcp47;
-        const dv = pickDeviceVoice(target.bcp47);
+        u.lang = effectiveLang;
+        const dv = pickDeviceVoice(effectiveLang);
         if (dv) u.voice = dv;
         u.rate = speed;
         u.onend = () => resolve();
@@ -80,7 +89,7 @@ export function usePassagePlayer(paragraphs: string[], _voice: string) {
         synth.speak(u);
       });
     },
-    [native, target.bcp47],
+    [effectiveLang, native],
   );
 
   const play = useCallback(

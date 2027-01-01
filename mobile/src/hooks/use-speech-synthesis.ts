@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Capacitor } from "@capacitor/core";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import { useTargetLanguage } from "@/components/i18n-provider";
+import { ACCENT_CHANGED_EVENT, getEnglishAccent, type EnglishAccent } from "../engine/study-helpers";
 
 const AUTO_KEY = "speak.autoRead";
 const STOP_OTHERS = "tts:stop-others";
@@ -16,7 +17,7 @@ export function pickDeviceVoice(lang: string): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
   const score = (v: SpeechSynthesisVoice) =>
     (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) +
-    (v.lang.toLowerCase() === lang.toLowerCase() ? 2 : 0) +
+    (v.lang.toLowerCase().replace("_", "-") === lang.toLowerCase().replace("_", "-") ? 3 : 0) +
     (v.localService ? 1 : 0);
   return [...voices].sort((a, b) => score(b) - score(a))[0];
 }
@@ -44,7 +45,9 @@ export function useDeviceVoiceAvailable(lang: string) {
 export function useSpeechSynthesis(_voice?: string) {
   const target = useTargetLanguage();
   const native = Capacitor.isNativePlatform();
-  const deviceVoice = useDeviceVoiceAvailable(target.bcp47);
+  const [accent, setAccentState] = useState<EnglishAccent>(() => getEnglishAccent());
+  const effectiveLang = target.bcp47.toLowerCase().startsWith("en") ? accent : target.bcp47;
+  const deviceVoice = useDeviceVoiceAvailable(effectiveLang);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState<string | null>(null);
   const [autoRead, setAutoReadState] = useState(
@@ -53,6 +56,12 @@ export function useSpeechSynthesis(_voice?: string) {
   const [rate, setRateState] = useState(
     () => (typeof window !== "undefined" && Number(localStorage.getItem(RATE_KEY))) || 0.95,
   );
+
+  useEffect(() => {
+    const onAccent = () => setAccentState(getEnglishAccent());
+    window.addEventListener(ACCENT_CHANGED_EVENT, onAccent);
+    return () => window.removeEventListener(ACCENT_CHANGED_EVENT, onAccent);
+  }, []);
 
   const runRef = useRef(0);
   const idRef = useRef(Symbol("tts"));
@@ -79,10 +88,14 @@ export function useSpeechSynthesis(_voice?: string) {
   useEffect(() => () => stop(), [stop]);
 
   const speak = useCallback(
-    async (text: string, _voiceOverride?: string, speedOverride?: number) => {
+    async (text: string, langOrVoiceOverride?: string, speedOverride?: number) => {
       const clean = text.trim();
       if (!clean) return;
       const speed = speedOverride ?? rate;
+      const lang =
+        langOrVoiceOverride && /^[a-z]{2}(-[A-Za-z]{2})?$/.test(langOrVoiceOverride)
+          ? langOrVoiceOverride
+          : effectiveLang;
       stop();
       const run = ++runRef.current;
       window.dispatchEvent(new CustomEvent(STOP_OTHERS, { detail: idRef.current }));
@@ -92,7 +105,7 @@ export function useSpeechSynthesis(_voice?: string) {
         try {
           await TextToSpeech.speak({
             text: clean,
-            lang: target.bcp47,
+            lang,
             rate: speed,
             pitch: 1.0,
             volume: 1.0,
@@ -111,8 +124,8 @@ export function useSpeechSynthesis(_voice?: string) {
         return;
       }
       const u = new SpeechSynthesisUtterance(clean);
-      u.lang = target.bcp47;
-      const dv = pickDeviceVoice(target.bcp47);
+      u.lang = lang;
+      const dv = pickDeviceVoice(lang);
       if (dv) u.voice = dv;
       u.rate = speed;
       u.onend = u.onerror = () => {
@@ -120,7 +133,7 @@ export function useSpeechSynthesis(_voice?: string) {
       };
       synth.speak(u);
     },
-    [native, rate, stop, target.bcp47],
+    [effectiveLang, native, rate, stop],
   );
 
   const setAutoRead = useCallback((v: boolean) => {
